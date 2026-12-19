@@ -1,0 +1,172 @@
+\providecommand{\VAMReadoutDepth}{60\%}%
+\providecommand{\VAMKeptDepth}{67\%}%
+\providecommand{\VAMRemovedDepth}{33\%}%
+\begingroup%
+\tikzset{%
+  vam arrow/.style={-{Stealth[length=1.35mm,width=1mm]},draw=vamMuted,line width=.45pt},%
+  vam coupling/.style={vam arrow,draw=vamActionEdge},%
+  vam block/.style={draw=vamInk!75,fill=vamInk!3,line width=.55pt,rounded corners=1pt},%
+  vam small/.style={font=\fontsize{7.5}{8.5}\selectfont,text=vamMuted},%
+  vam title/.style={font=\fontsize{9}{11}\selectfont\bfseries,anchor=west},%
+  vam token/.style={line width=.45pt,rounded corners=.45pt},%
+}%
+\newcommand{\vamtokens}[5]{%
+  \foreach \i in {1,...,#3}{%
+    \pgfmathsetmacro{\xx}{#1+(\i-1)*.27}%
+    \draw[vam token,fill=#4,draw=#5] (\xx,#2-.105) rectangle ++(.21,.21);%
+  }}%
+\newcommand{\vamfused}[3]{%
+  \foreach \i in {1,...,#3}{%
+    \pgfmathsetmacro{\xx}{#1+(\i-1)*.27}%
+    \fill[vamVideoFill] (\xx,#2-.105) rectangle ++(.21,.21);%
+    \fill[vamActionFill] (\xx,#2-.105) -- ++(.21,0) -- ++(0,.21) -- cycle;%
+    \draw[vam token,draw=vamVideoEdge] (\xx,#2-.105) rectangle ++(.21,.21);%
+    \draw[draw=vamActionEdge,line width=.35pt] (\xx,#2-.105) -- ++(.21,.21);%
+  }}%
+\newcommand{\vamheading}[2]{\node[vam title] at (0,3.55) {\textnormal{(#1)}\enspace #2};}%
+\newcommand{\vamtrunk}[1]{%
+  \draw[vam block] (.12,1.12) rectangle (5.28,1.95);%
+  \node[font=\fontsize{8}{9.5}\selectfont\bfseries] at (2.7,1.65) {Video DiT};%
+  \node[vam small] at (2.7,1.34) {#1};}%
+\newcommand{\vamoutputs}[2]{%
+  \node at (#1,3.00) {Future video};%
+  \node[text=vamActionEdge] at (#2,3.00) {Actions};}%
+\newcommand{\vamtower}[5]{%
+  \draw[vam block] (#1,1.12) rectangle (#2,2.40);%
+  \foreach \yy in {1.32,1.54,1.76,1.98,2.20}{%
+    \draw[vamRule,line width=.35pt] (#1+.10,\yy) -- (#2-.10,\yy);%
+  }%
+  \node[fill=vamInk!3,inner sep=1.5pt,font=\fontsize{8}{9.5}\selectfont\bfseries,align=center] at ({(#1+#2)/2},1.86) {#3};%
+  \node[vam small,fill=vamInk!3,inner sep=1.5pt] at ({(#1+#2)/2},1.42) {#4};%
+  \draw[vam arrow] ({(#1+#2)/2},.78) -- ({(#1+#2)/2},1.12);%
+  \draw[vam arrow] ({(#1+#2)/2},2.40) -- ({(#1+#2)/2},2.77);%
+  \node[text=#5] at ({(#1+#2)/2},3.00) {\ifdim #1cm>3cm Actions\else Future video\fi};%
+}%
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontsize{8}{9.5}\selectfont,text=vamInk]
+\path[use as bounding box] (-.05,-4.85) rectangle (17.5,4.25);
+\node[anchor=west,font=\fontsize{8}{10}\selectfont\scshape] at (0,4.10)
+  {Actions in the video backbone};
+\draw[vamRule] (5.10,4.10) -- (17.40,4.10);
+\node[anchor=west,font=\fontsize{8}{10}\selectfont\scshape] at (0,-.15)
+  {Separate action network};
+\draw[vamRule] (4.50,-.15) -- (17.40,-.15);
+\begin{scope}
+  \vamheading{a}{Action Image}
+  \vamtrunk{unchanged backbone}
+  \foreach \yy in {.65,2.35}{
+    \vamtokens{.35}{\yy}{2}{vamContext}{vamMuted}
+    \vamtokens{1.20}{\yy}{5}{vamVideoFill}{vamVideoEdge}
+    \vamtokens{3.35}{\yy}{6}{vamActionFill}{vamActionEdge}
+  }
+  \foreach \xx in {.59,1.85,4.13}{
+    \draw[vam arrow] (\xx,.78) -- (\xx,1.12);
+    \draw[vam arrow] (\xx,1.95) -- (\xx,2.22);
+  }
+  \draw[vam arrow] (1.85,2.48) -- (1.85,2.77);
+  \draw[vam coupling] (4.13,2.48) -- (4.13,2.77);
+  \vamoutputs{1.85}{4.13}
+  \node[vam small] at (4.13,.34) {tiled action frames};
+\end{scope}
+\begin{scope}[shift={(6,0)}]
+  \vamheading{b}{Fused Token}
+  \draw[vam block] (.12,1.12) rectangle (5.28,1.78);
+  \node[font=\fontsize{8}{9.5}\selectfont\bfseries] at (2.7,1.55) {Video DiT};
+  \node[vam small] at (2.7,1.29) {video-length sequence};
+  \vamtokens{.35}{.65}{2}{vamContext}{vamMuted}
+  \vamfused{1.20}{.65}{5}
+  \vamfused{3.35}{.65}{6}
+  \foreach \xx in {.59,1.85,4.13}{\draw[vam arrow] (\xx,.78) -- (\xx,1.12);}
+  \draw[vam arrow] (2.7,1.78) -- (2.7,1.98);
+  \draw[draw=vamRule,line width=.45pt,rounded corners=1pt] (1.12,1.98) rectangle (4.28,2.28);
+  \vamfused{1.245}{2.13}{11}
+  \draw[draw=vamMuted,line width=.45pt] (2.7,2.28) -- (2.7,2.42);
+  \fill[vamMuted] (2.7,2.42) circle (.025);
+  \draw[vam arrow] (2.7,2.42) -| (1.55,2.55);
+  \draw[vam arrow] (2.7,2.42) -| (3.85,2.55);
+  \draw[vam block,draw=vamVideoEdge,fill=vamVideoFill!45] (.78,2.55) rectangle (2.32,2.87);
+  \draw[vam block,draw=vamActionEdge,fill=vamActionFill!45] (3.08,2.55) rectangle (4.62,2.87);
+  \node[font=\fontsize{7.5}{9}\selectfont] at (1.55,2.71) {Video MLP};
+  \node[font=\fontsize{7.5}{9}\selectfont] at (3.85,2.71) {Action MLP};
+  \draw[vam arrow] (1.55,2.87) -- (1.55,3.04);
+  \draw[vam arrow] (3.85,2.87) -- (3.85,3.04);
+  \node at (1.55,3.18) {Future video};
+  \node[text=vamActionEdge] at (3.85,3.18) {Actions};
+  \node[vam small] at (3.00,.34) {action features fused into video tokens};
+\end{scope}
+\begin{scope}[shift={(12,0)}]
+  \vamheading{c}{Token Sequence}
+  \vamtrunk{shared video--action sequence}
+  \foreach \yy in {.65,2.35}{
+    \vamtokens{.35}{\yy}{2}{vamContext}{vamMuted}
+    \vamtokens{1.20}{\yy}{5}{vamVideoFill}{vamVideoEdge}
+    \vamtokens{3.35}{\yy}{5}{vamActionFill}{vamActionEdge}
+  }
+  \foreach \xx in {.59,1.85,4.00}{
+    \draw[vam arrow] (\xx,.78) -- (\xx,1.12);
+    \draw[vam arrow] (\xx,1.95) -- (\xx,2.22);
+  }
+  \draw[vam arrow] (1.85,2.48) -- (1.85,2.77);
+  \draw[vam coupling] (4.00,2.48) -- (4.00,2.77);
+  \vamoutputs{1.85}{4.00}
+  \node[vam small] at (4.00,.34) {action tokens};
+\end{scope}
+\begin{scope}[shift={(0,-4.25)}]
+  \vamheading{d}{MoT}
+  \vamtower{.12}{2.78}{Video expert}{}{vamInk}
+  \vamtower{4.03}{5.28}{Action}{expert}{vamActionEdge}
+  \vamtokens{.35}{.65}{2}{vamContext}{vamMuted}
+  \vamtokens{1.20}{.65}{5}{vamVideoFill}{vamVideoEdge}
+  \vamtokens{4.12}{.65}{4}{vamActionFill}{vamActionEdge}
+  \foreach \yy in {1.32,1.76,2.20}{
+    \draw[{Stealth[length=1.2mm]}-{Stealth[length=1.2mm]},draw=vamActionEdge,line width=.5pt] (2.78,\yy) -- (4.03,\yy);
+  }
+  \node[vam small,align=center] at (3.40,.81) {shared\\attention};
+\end{scope}
+\begin{scope}[shift={(6,-4.25)}]
+  \vamheading{e}{Intermediate}
+  \vamtower{.12}{2.78}{}{}{vamInk}
+  \node[fill=vamInk!3,inner sep=1.5pt,font=\fontsize{8}{9.5}\selectfont\bfseries] at (1.45,1.50) {Video DiT};
+  \vamtower{4.03}{5.28}{Action}{DiT}{vamActionEdge}
+  \vamtokens{.35}{.65}{2}{vamContext}{vamMuted}
+  \vamtokens{1.20}{.65}{5}{vamVideoFill}{vamVideoEdge}
+  \vamtokens{4.12}{.65}{4}{vamActionFill}{vamActionEdge}
+  \draw[draw=vamActionEdge,dashed,line width=.65pt] (.22,1.89) -- (2.78,1.89);
+  \node[vam small,text=vamActionEdge,fill=vamInk!3,inner sep=1pt] at (1.45,2.09) {\VAMReadoutDepth\ depth};
+  \draw[draw=vamActionEdge,line width=.5pt] (2.78,1.89) -- (3.38,1.89);
+  \draw[draw=vamActionEdge,line width=.5pt] (3.38,2.20) -- (3.38,1.32);
+  \foreach \yy in {1.32,1.76,2.20}{\draw[vam coupling] (3.38,\yy) -- (4.03,\yy);}
+  \node[vam small,align=center] at (3.40,.81) {cross-\\attention};
+\end{scope}
+\begin{scope}[shift={(12,-4.25)}]
+  \vamheading{f}{SimpleWAM}
+  \vamtower{4.03}{5.28}{Action}{DiT}{vamActionEdge}
+  \draw[vam block] (.12,1.12) rectangle (2.78,1.98);
+  \node[font=\fontsize{8}{9.5}\selectfont\bfseries] at (1.45,1.70) {Video DiT};
+  \node[vam small] at (1.45,1.38) {first \VAMKeptDepth\ of blocks};
+  \draw[draw=vamRule,dashed,line width=.5pt] (.12,2.08) rectangle (2.78,2.40);
+  \node[vam small,font=\fontsize{7.5}{8.5}\selectfont] at (1.45,2.24) {last \VAMRemovedDepth\ omitted};
+  \node[vam small,font=\fontsize{8}{9}\selectfont\itshape] at (1.45,3.00) {No video prediction};
+  \vamtokens{.66}{.65}{6}{vamContext}{vamMuted}
+  \vamtokens{4.12}{.65}{4}{vamActionFill}{vamActionEdge}
+  \draw[vam arrow] (1.45,.78) -- (1.45,1.12);
+  \draw[draw=vamActionEdge,line width=.5pt] (2.78,1.76) -- (3.38,1.76);
+  \draw[draw=vamActionEdge,line width=.5pt] (3.38,1.32) -- (3.38,2.20);
+  \foreach \yy in {1.32,1.76,2.20}{\draw[vam coupling] (3.38,\yy) -- (4.03,\yy);}
+  \node[vam small,align=center] at (3.40,.81) {cross-\\attention};
+  \node[vam small] at (1.45,.34) {clean context; encoded once};
+\end{scope}
+\draw[vamRule] (0,-4.25) -- (17.40,-4.25);
+\vamtokens{.15}{-4.58}{1}{vamContext}{vamMuted}
+\node[anchor=west,vam small] at (.46,-4.58) {Clean context};
+\vamtokens{3.00}{-4.58}{1}{vamVideoFill}{vamVideoEdge}
+\node[anchor=west,vam small] at (3.31,-4.58) {Video};
+\vamtokens{5.00}{-4.58}{1}{vamActionFill}{vamActionEdge}
+\node[anchor=west,vam small] at (5.31,-4.58) {Action};
+\vamfused{7.05}{-4.58}{1}
+\node[anchor=west,vam small] at (7.36,-4.58) {Fused features};
+\draw[vam coupling] (10.25,-4.58) -- (10.85,-4.58);
+\node[anchor=west,vam small] at (10.98,-4.58) {Attention between networks};
+\end{tikzpicture}%
+\endgroup%
+
+

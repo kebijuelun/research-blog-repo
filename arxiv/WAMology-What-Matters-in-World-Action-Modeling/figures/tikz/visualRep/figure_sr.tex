@@ -1,0 +1,124 @@
+\begin{tikzpicture}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(0.00cm,0.00cm)}, anchor=north west, title={LIBERO-Plus}, ymax=100, ytick={0,20,...,100}, ylabel={Success rate (\%)}]
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,76.85);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,76.43) (1.00,76.53) (1.18,77.59)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,78.79) {76.9};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,77.58);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,77.89) (2.00,78.65) (2.18,76.21)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,79.85) {77.6};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,73.54);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,73.95) (3.00,73.69) (3.18,72.99)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,75.15) {73.5};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,73.48);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,73.71) (4.00,72.73) (4.18,74.00)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,75.20) {73.5};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(4.35cm,0.00cm)}, anchor=north west, title={LIBERO-PRO}, ymax=70, ytick={0,10,...,70}, legend columns=4, legend style={at={(1.159,1.387)},anchor=south,font=\footnotesize,column sep=4pt}]
+\addlegendimage{area legend,fill=vamBaseline,draw=vamBaseline}\addlegendentry{Wan VAE}
+\addlegendimage{area legend,fill=vamOurs,draw=vamOurs}\addlegendentry{DINOv2}
+\addlegendimage{area legend,fill=vamVideoEdge,draw=vamVideoEdge}\addlegendentry{V-JEPA 2}
+\addlegendimage{area legend,fill=vamTrain,draw=vamTrain}\addlegendentry{Point tracks}
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,47.93);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,47.98) (1.00,47.57) (1.18,48.25)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,49.09) {47.9};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,51.30);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,50.94) (2.00,52.18) (2.18,50.78)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,53.02) {51.3};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,48.80);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,49.75) (3.00,50.14) (3.18,46.50)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,50.98) {48.8};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,47.56);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,48.62) (4.00,46.97) (4.18,47.10)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,49.46) {47.6};
+\node[font=\footnotesize\bfseries\boldmath,text=vamMuted,anchor=south] at (axis cs:2,59.18) {$+3.4$ pts};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(8.70cm,0.00cm)}, anchor=north west, title={LIBERO-MAX}, ymax=70, ytick={0,10,...,70}]
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,42.97);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,42.92) (1.00,43.15) (1.18,42.85)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,43.99) {43.0};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,50.24);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,50.21) (2.00,51.30) (2.18,49.20)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,52.14) {50.2};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,46.03);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,45.84) (3.00,46.56) (3.18,45.70)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,47.40) {46.0};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,38.35);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,39.49) (4.00,38.19) (4.18,37.36)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,40.33) {38.3};
+\node[font=\footnotesize\bfseries\boldmath,text=vamMuted,anchor=south] at (axis cs:2,58.30) {$+7.3$ pts};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(13.05cm,0.00cm)}, anchor=north west, title={RoboDojo}, ymax=12, ytick={0,2,...,12}]
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,10.21);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,10.17) (1.00,10.53) (1.18,9.92)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,10.67) {10.2};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,7.61);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,8.90) (2.00,7.35) (2.18,6.58)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,9.04) {7.6};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,7.33);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,7.68) (3.00,6.75) (3.18,7.57)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,7.82) {7.3};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,6.80);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,5.70) (4.00,7.47) (4.18,7.22)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,7.61) {6.8};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(0.00cm,-4.80cm)}, anchor=north west, title={RoboLab-120}, ymax=50, ytick={0,10,...,50}, ylabel={Success rate (\%)}]
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,17.89);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,16.83) (1.00,19.67) (1.18,17.17)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,20.27) {17.9};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,31.50);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,29.92) (2.00,29.58) (2.18,35.00)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,35.60) {31.5};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,19.42);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,18.25) (3.00,21.92) (3.18,18.08)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,22.52) {19.4};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,19.31);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,18.33) (4.00,19.42) (4.18,20.17)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,20.77) {19.3};
+\node[font=\footnotesize\bfseries\boldmath,text=vamMuted,anchor=south] at (axis cs:2,40.00) {$+13.6$ pts};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=3.3cm, clip=false, xmin=0.4, xmax=4.6, xtick=\empty, at={(4.35cm,-4.80cm)}, anchor=north west, title={MolmoSpaces}, ymax=50, ytick={0,10,...,50}]
+\fill[vamBaseline] (axis cs:0.64,0) rectangle (axis cs:1.36,28.87);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(0.82,27.96) (1.00,28.61) (1.18,30.03)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:1,30.63) {28.9};
+\fill[vamOurs] (axis cs:1.64,0) rectangle (axis cs:2.36,35.20);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(1.82,35.64) (2.00,34.37) (2.18,35.58)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:2,36.24) {35.2};
+\fill[vamVideoEdge] (axis cs:2.64,0) rectangle (axis cs:3.36,28.88);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(2.82,28.46) (3.00,30.23) (3.18,27.94)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:3,30.83) {28.9};
+\fill[vamTrain] (axis cs:3.64,0) rectangle (axis cs:4.36,27.89);
+\addplot[only marks,mark=*,mark size=1.1pt,mark options={fill=white,draw=vamInk,line width=.35pt},forget plot] coordinates {(3.82,27.98) (4.00,28.03) (4.18,27.66)};
+\node[font=\fontsize{7.5}{8.5}\selectfont,text=vamInk,anchor=south] at (axis cs:4,28.63) {27.9};
+\node[font=\footnotesize\bfseries\boldmath,text=vamMuted,anchor=south] at (axis cs:2,40.64) {$+6.3$ pts};
+\end{axis}
+\begin{axis}[vam conv, scale only axis, height=3.1cm, ymin=0, ymajorgrids, xmajorgrids=false, width=7.65cm, at={(8.70cm,-4.80cm)}, anchor=north west, title={RoboLab-40 over training}, xmin=8, xmax=62, xtick={10,20,...,60}, ymax=60, ytick={0,10,...,60}, xlabel={Training step (k)}]
+\addplot[name path=uWAN1,draw=none,forget plot] coordinates {(10,15.28) (20,35.88) (30,40.01) (40,40.75) (50,38.34) (60,35.67)};
+\addplot[name path=lWAN1,draw=none,forget plot] coordinates {(10,9.64) (20,30.20) (30,37.48) (40,39.01) (50,35.08) (60,29.49)};
+\addplot[vamBaseline,fill opacity=.14,draw=none,forget plot] fill between[of=uWAN1 and lWAN1];
+\addplot[vamBaseline,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,9.75) (20,30.00) (30,37.62) (40,40.38) (50,35.00) (60,32.12)}; %
+\addplot[vamBaseline,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,12.25) (20,33.50) (30,38.50) (40,38.88) (50,36.88) (60,35.88)}; %
+\addplot[vamBaseline,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,15.38) (20,35.62) (30,40.12) (40,40.38) (50,38.25) (60,29.75)}; %
+\addplot[name path=uDINOF1,draw=none,forget plot] coordinates {(10,28.09) (20,42.13) (30,47.76) (40,55.95) (50,54.96) (60,54.56)};
+\addplot[name path=lDINOF1,draw=none,forget plot] coordinates {(10,26.00) (20,35.20) (30,43.73) (40,45.80) (50,51.28) (60,47.85)};
+\addplot[vamOurs,fill opacity=.14,draw=none,forget plot] fill between[of=uDINOF1 and lDINOF1];
+\addplot[vamOurs,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,28.25) (20,42.50) (30,45.12) (40,51.25) (50,55.12) (60,50.00)}; %
+\addplot[vamOurs,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,26.50) (20,37.75) (30,44.12) (40,45.62) (50,51.50) (60,48.62)}; %
+\addplot[vamOurs,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,26.38) (20,35.75) (30,48.00) (40,55.75) (50,52.75) (60,55.00)}; %
+\addplot[name path=uVJEPAF1,draw=none,forget plot] coordinates {(10,22.85) (20,31.64) (30,42.90) (40,44.55) (50,41.74) (60,38.60)};
+\addplot[name path=lVJEPAF1,draw=none,forget plot] coordinates {(10,15.98) (20,21.53) (30,24.77) (40,27.78) (50,28.42) (60,29.16)};
+\addplot[vamVideoEdge,fill opacity=.14,draw=none,forget plot] fill between[of=uVJEPAF1 and lVJEPAF1];
+\addplot[vamVideoEdge,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,17.25) (20,24.25) (30,27.00) (40,34.88) (50,33.12) (60,33.25)}; %
+\addplot[vamVideoEdge,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,23.38) (20,32.38) (30,44.12) (40,45.12) (50,42.50) (60,38.88)}; %
+\addplot[vamVideoEdge,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,17.62) (20,23.12) (30,30.38) (40,28.50) (50,29.62) (60,29.50)}; %
+\addplot[name path=uTracksF1,draw=none,forget plot] coordinates {(10,16.94) (20,24.97) (30,31.34) (40,37.55) (50,40.83) (60,37.92)};
+\addplot[name path=lTracksF1,draw=none,forget plot] coordinates {(10,7.48) (20,14.70) (30,22.08) (40,26.78) (50,29.84) (60,29.66)};
+\addplot[vamTrain,fill opacity=.14,draw=none,forget plot] fill between[of=uTracksF1 and lTracksF1];
+\addplot[vamTrain,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,6.75) (20,14.50) (30,21.38) (40,27.00) (50,30.38) (60,29.75)}; %
+\addplot[vamTrain,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,14.88) (20,20.25) (30,29.00) (40,31.75) (50,34.38) (60,33.62)}; %
+\addplot[vamTrain,line width=.4pt,opacity=.35,mark=none,forget plot] coordinates {(10,15.00) (20,24.75) (30,29.75) (40,37.75) (50,41.25) (60,38.00)}; %
+\addplot[vamBaseline,line width=1.1pt,mark=*,mark size=1.4pt,mark options={fill=vamBaseline,solid},forget plot] coordinates {(10,12.46) (20,33.04) (30,38.75) (40,39.88) (50,36.71) (60,32.58)};
+\addplot[vamOurs,line width=1.1pt,mark=*,mark size=1.4pt,mark options={fill=vamOurs,solid},forget plot] coordinates {(10,27.04) (20,38.67) (30,45.75) (40,50.87) (50,53.12) (60,51.21)};
+\addplot[vamVideoEdge,line width=1.1pt,mark=*,mark size=1.4pt,mark options={fill=vamVideoEdge,solid},forget plot] coordinates {(10,19.42) (20,26.58) (30,33.83) (40,36.17) (50,35.08) (60,33.88)};
+\addplot[vamTrain,line width=1.1pt,mark=*,mark size=1.4pt,mark options={fill=vamTrain,solid},forget plot] coordinates {(10,12.21) (20,19.83) (30,26.71) (40,32.17) (50,35.34) (60,33.79)};
+\end{axis}
+\end{tikzpicture}%

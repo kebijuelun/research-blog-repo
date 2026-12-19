@@ -1,0 +1,37 @@
+\begin{tikzpicture}
+\begin{axis}[vam conv, width=7.4cm, height=5.6cm, clip=false, xmin=3, xmax=62, xtick={10,20,...,60},
+  xlabel={Training step (k)}, ylabel={RoboLab-40 success (\%)}, ymin=0, ymax=70, ytick={0,10,...,70},
+  ymajorgrids, xmajorgrids=false]
+\addplot[name path=uA0,draw=none,forget plot] coordinates {(10,47.13) (20,55.29) (30,59.42) (40,62.91) (50,59.84) (60,63.50)};
+\addplot[name path=lA0,draw=none,forget plot] coordinates {(10,35.21) (20,46.55) (30,52.00) (40,55.33) (50,57.58) (60,57.66)};
+\addplot[vamOurs,fill opacity=.14,draw=none,forget plot] fill between[of=uA0 and lA0];
+\addplot[vamOurs,line width=1.1pt,mark=*,mark size=1.0pt] coordinates {(10,41.17) (20,50.92) (30,55.71) (40,59.12) (50,58.71) (60,60.58)};
+\addplot[name path=uA1,draw=none,forget plot] coordinates {(10,13.63) (20,27.90) (30,35.29) (40,39.42) (50,42.03) (60,39.10)};
+\addplot[name path=lA1,draw=none,forget plot] coordinates {(10,10.45) (20,23.34) (30,27.13) (40,32.24) (50,30.73) (60,30.32)};
+\addplot[vamBaseline,fill opacity=.14,draw=none,forget plot] fill between[of=uA1 and lA1];
+\addplot[vamBaseline,line width=1.1pt,mark=*,mark size=1.0pt] coordinates {(10,12.04) (20,25.62) (30,31.21) (40,35.83) (50,36.38) (60,34.71)};
+\addplot[name path=uE5,draw=none,forget plot] coordinates {(10,13.14) (20,17.94) (30,25.23) (40,30.02) (50,29.21) (60,32.12)};
+\addplot[name path=lE5,draw=none,forget plot] coordinates {(10,2.94) (20,13.56) (30,21.27) (40,22.90) (50,23.87) (60,23.72)};
+\addplot[vamVideoEdge,fill opacity=.14,draw=none,forget plot] fill between[of=uE5 and lE5];
+\addplot[vamVideoEdge,line width=1.1pt,mark=*,mark size=1.0pt] coordinates {(10,8.04) (20,15.75) (30,23.25) (40,26.46) (50,26.54) (60,27.92)};
+\addplot[name path=uE5vw0,draw=none,forget plot] coordinates {(10,4.79) (20,6.33) (30,8.41) (40,7.60) (50,8.47) (60,8.36)};
+\addplot[name path=lE5vw0,draw=none,forget plot] coordinates {(10,2.37) (20,3.51) (30,3.59) (40,3.98) (50,4.95) (60,4.48)};
+\addplot[vamTrain,fill opacity=.14,draw=none,forget plot] fill between[of=uE5vw0 and lE5vw0];
+\addplot[vamTrain,line width=1.1pt,mark=*,mark size=1.0pt] coordinates {(10,3.58) (20,4.92) (30,6.00) (40,5.79) (50,6.71) (60,6.42)};
+\addplot[name path=uA2,draw=none,forget plot] coordinates {(10,7.23) (20,7.79) (30,6.83) (40,8.07) (50,9.57) (60,8.42)};
+\addplot[name path=lA2,draw=none,forget plot] coordinates {(10,4.11) (20,4.71) (30,5.33) (40,3.01) (50,4.85) (60,5.00)};
+\addplot[vamFrozen,fill opacity=.14,draw=none,forget plot] fill between[of=uA2 and lA2];
+\addplot[vamFrozen,line width=1.1pt,mark=*,mark size=1.0pt] coordinates {(10,5.67) (20,6.25) (30,6.08) (40,5.54) (50,7.21) (60,6.71)};
+\node[anchor=west,font=\footnotesize,text=vamInk,inner sep=0pt] at (rel axis cs:1.05,0.5) {%
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.2}%
+\begin{tabular}{@{}c l c c c@{}}
+   &  & \shortstack{Video\\pretr.} & \shortstack{Video\\loss} & \shortstack{Future\\cond.} \\[2pt]
+  \textcolor{vamOurs}{\rule[0.35ex]{5mm}{2.4pt}} & Full WAM & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); \\[1.5pt]
+  \textcolor{vamBaseline}{\rule[0.35ex]{5mm}{2.4pt}} & No video pretraining & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); \\[1.5pt]
+  \textcolor{vamVideoEdge}{\rule[0.35ex]{5mm}{2.4pt}} & No future conditioning & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); \\[1.5pt]
+  \textcolor{vamTrain}{\rule[0.35ex]{5mm}{2.4pt}} & No video loss & \tikz[baseline=-0.6ex]\fill[vamInk] (0,0) circle (1.9pt); & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); \\[1.5pt]
+  \textcolor{vamFrozen}{\rule[0.35ex]{5mm}{2.4pt}} & Action only & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); & \tikz[baseline=-0.6ex]\draw[vamInk,line width=.45pt] (0,0) circle (1.7pt); \\[1.5pt]
+\end{tabular}
+};
+\end{axis}
+\end{tikzpicture}%
