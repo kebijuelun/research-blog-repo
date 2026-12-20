@@ -1,0 +1,525 @@
+<svg viewBox="0 0 1000 1927" width="1000" height="1927" font-family="monospace" font-size="12" fill="black" aria-label="What matches Claude for less? · all efforts" xmlns="http://www.w3.org/2000/svg">
+<text x="166" y="20">Proportional cost for more intelligence from</text>
+<circle cx="497.2" cy="16" r="4.4" fill="seagreen"/>
+<text x="507.2" y="20">OpenAI,</text>
+<circle cx="577.3" cy="16" r="4.4" fill="chocolate"/>
+<text x="587.3" y="20">Anthropic,</text>
+<circle cx="679.3" cy="16" r="4.4" fill="cornflowerblue"/>
+<text x="689.3" y="20">Google,</text>
+<circle cx="759.4" cy="16" r="4.4" fill="slateblue"/>
+<text x="769.4" y="20">Meta,</text>
+<circle cx="824.9" cy="16" r="4.4" fill="steelblue"/>
+<text x="834.9" y="20">DeepSeek,</text>
+<circle cx="919.6" cy="16" r="4.4" fill="lightslategray"/>
+<text x="929.6" y="20">Other</text>
+<g>
+<text x="6" y="68.5" font-size="13" fill="#605c54">Fable 5.2 (max)</text>
+<line x1="166" x2="166" y1="43" y2="78" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="43" y2="78" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="43" y2="78" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="43" y2="78" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="43" y2="78" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="78" y2="78" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle cx="353.58817785454886" cy="69" r="5" fill="#fff" stroke="seagreen" stroke-dasharray="1.7 1.5" stroke-width="1.5"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="353.58817785454886" y="59">Astra (max)</text>
+<path d="M978 63l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="92" text-anchor="start">0%</text>
+<text x="369" y="92" text-anchor="middle">25%</text>
+<text x="572" y="92" text-anchor="middle">50%</text>
+<text x="775" y="92" text-anchor="middle">75%</text>
+<text x="983" y="92" text-anchor="end">$26.54</text>
+</g>
+<g>
+<text x="6" y="150" font-size="13" fill="#605c54">Fable 5.2 (xhigh)</text>
+<line x1="166" x2="166" y1="114" y2="170" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="114" y2="170" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="114" y2="170" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="114" y2="170" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="114" y2="170" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="170" y2="170" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="501.7244684869124,154 503.5759920316337,158.45159646771893 508.3818641009784,158.83688103937536 504.7202965132421,161.97340353228108 505.83896525295967,166.66311896062464 501.7244684869124,164.15 497.6099717208651,166.66311896062464 498.72864046058265,161.97340353228108 495.0670728728463,158.83688103937536 499.87294494219105,158.45159646771893"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="501.7244684869124" y="151">Astra (max)</text>
+<path d="M978 155l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="184" text-anchor="start">0%</text>
+<text x="369" y="184" text-anchor="middle">25%</text>
+<text x="572" y="184" text-anchor="middle">50%</text>
+<text x="775" y="184" text-anchor="middle">75%</text>
+<text x="983" y="184" text-anchor="end">$14.83</text>
+</g>
+<g>
+<text x="6" y="242" font-size="13" fill="#605c54">Fable 5.2 (high)</text>
+<line x1="166" x2="166" y1="206" y2="262" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="206" y2="262" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="206" y2="262" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="206" y2="262" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="206" y2="262" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="262" y2="262" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="410.8170995711676" cy="253" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="714.3688312498206,246 716.2203547945419,250.45159646771893 721.0262268638867,250.83688103937536 717.3646592761503,253.97340353228108 718.4833280158679,258.6631189606246 714.3688312498206,256.15 710.2543344837733,258.6631189606246 711.3730032234909,253.97340353228108 707.7114356357545,250.83688103937536 712.5173077050993,250.45159646771893"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="714.3688312498206" y="243">Astra (max)</text>
+<path d="M978 247l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="276" text-anchor="start">0%</text>
+<text x="369" y="276" text-anchor="middle">25%</text>
+<text x="572" y="276" text-anchor="middle">50%</text>
+<text x="775" y="276" text-anchor="middle">75%</text>
+<text x="983" y="276" text-anchor="end">$9.08</text>
+</g>
+<g>
+<text x="6" y="334" font-size="13" fill="#605c54">Opus 5.5 (max)</text>
+<line x1="166" x2="166" y1="298" y2="354" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="298" y2="354" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="298" y2="354" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="298" y2="354" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="298" y2="354" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="354" y2="354" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="323.84390570485584" cy="345" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="387.44882848881" cy="345" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="468.8087743797849" cy="345" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="662.0259535496609,338 663.8774770943822,342.4515964677189 668.683349163727,342.8368810393754 665.0217815759906,345.9734035322811 666.1404503157082,350.6631189606246 662.0259535496609,348.15 657.9114567836136,350.6631189606246 659.0301255233312,345.9734035322811 655.3685579355948,342.8368810393754 660.1744300049396,342.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="662.0259535496609" y="335">Astra (max)</text>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="687.4223695872671" cy="345" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="793.4657293961507" cy="345" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="900.4930115089514" cy="345" r="4.8"/>
+<path d="M978 339l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="368" text-anchor="start">0%</text>
+<text x="369" y="368" text-anchor="middle">25%</text>
+<text x="572" y="368" text-anchor="middle">50%</text>
+<text x="775" y="368" text-anchor="middle">75%</text>
+<text x="983" y="368" text-anchor="end">$10.04</text>
+</g>
+<g>
+<text x="6" y="426" font-size="13" fill="#605c54">Opus 5.5 (xhigh)</text>
+<line x1="166" x2="166" y1="390" y2="446" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="390" y2="446" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="390" y2="446" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="390" y2="446" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="390" y2="446" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="446" y2="446" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="427.97042476133674" cy="437" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="533.5342636958665,430 535.3857872405878,434.4515964677189 540.1916593099326,434.8368810393754 536.5300917221962,437.9734035322811 537.6487604619138,442.6631189606246 533.5342636958665,440.15 529.4197669298192,442.6631189606246 530.5384356695367,437.9734035322811 526.8768680818004,434.8368810393754 531.6827401511451,434.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="533.5342636958665" y="427">Astra (xhigh)</text>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="668.5657651557443" cy="437" r="4.8"/>
+<path d="M978 431l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="460" text-anchor="start">0%</text>
+<text x="369" y="460" text-anchor="middle">25%</text>
+<text x="572" y="460" text-anchor="middle">50%</text>
+<text x="775" y="460" text-anchor="middle">75%</text>
+<text x="983" y="460" text-anchor="end">$6.05</text>
+</g>
+<g>
+<text x="6" y="518" font-size="13" fill="#605c54">Fable 5.2 (medium)</text>
+<line x1="166" x2="166" y1="482" y2="538" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="482" y2="538" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="482" y2="538" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="482" y2="538" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="482" y2="538" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="538" y2="538" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="382.4365139117969" cy="529" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="382.6084886499016" cy="517" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="582.6054803601332" cy="529" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="750.4812009421236,522 752.3327244868449,526.4515964677189 757.1385965561897,526.8368810393754 753.4770289684533,529.973403532281 754.5956977081709,534.6631189606246 750.4812009421236,532.15 746.3667041760763,534.6631189606246 747.4853729157938,529.973403532281 743.8238053280575,526.8368810393754 748.6296773974022,526.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="750.4812009421236" y="519">Astra (xhigh)</text>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="965.2186606408372" cy="517" r="4.8"/>
+<path d="M978 523l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="552" text-anchor="start">0%</text>
+<text x="369" y="552" text-anchor="middle">25%</text>
+<text x="572" y="552" text-anchor="middle">50%</text>
+<text x="775" y="552" text-anchor="middle">75%</text>
+<text x="983" y="552" text-anchor="end">$3.8</text>
+</g>
+<g>
+<text x="6" y="610" font-size="13" fill="#605c54">Sonnet 5.5 (max)</text>
+<line x1="166" x2="166" y1="574" y2="630" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="574" y2="630" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="574" y2="630" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="574" y2="630" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="574" y2="630" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="630" y2="630" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="211.6737603307557" cy="621" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="218.50669918061618" cy="609" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="248.1328893359115" cy="621" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="248.19814996073876" cy="609" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="320.33165594986076" cy="621" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="324.0926027532366" cy="609" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="387.7977407243925" cy="621" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="469.2858764134413" cy="621" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="474.1361131511234" cy="609" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="656.0217020779285" cy="621" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="662.8074863558671,602 664.6590099005884,606.4515964677189 669.4648819699332,606.8368810393754 665.8033143821968,609.973403532281 666.9219831219144,614.6631189606246 662.8074863558671,612.15 658.6929895898198,614.6631189606246 659.8116583295374,609.973403532281 656.150090741801,606.8368810393754 660.9559628111458,606.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="662.8074863558671" y="599">Astra (max)</text>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="688.2439166954496" cy="621" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="699.6645935345712" cy="609" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="794.4543572064173" cy="621" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="901.6502702780048" cy="621" r="4.8"/>
+<path d="M978 615l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="644" text-anchor="start">0%</text>
+<text x="369" y="644" text-anchor="middle">25%</text>
+<text x="572" y="644" text-anchor="middle">50%</text>
+<text x="775" y="644" text-anchor="middle">75%</text>
+<text x="983" y="644" text-anchor="end">$10.02</text>
+</g>
+<g>
+<text x="6" y="702" font-size="13" fill="#605c54">Fable 5.2 (low)</text>
+<line x1="166" x2="166" y1="666" y2="722" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="666" y2="722" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="666" y2="722" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="666" y2="722" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="666" y2="722" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="722" y2="722" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="313.77000691223475" cy="713" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="335.8768668196037" cy="713" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="431.72757611807185" cy="713" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="431.938716232483" cy="701" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="665.314917390999" cy="713" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="677.4828477542267" cy="701" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="883.5904379804598,706 885.4419615251811,710.4515964677189 890.2478335945259,710.8368810393754 886.5862660067895,713.973403532281 887.7049347465071,718.6631189606246 883.5904379804598,716.15 879.4759412144125,718.6631189606246 880.5946099541301,713.973403532281 876.9330423663937,710.8368810393754 881.7389144357385,710.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="883.5904379804598" y="703">Astra (xhigh)</text>
+<path d="M978 707l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="736" text-anchor="start">0%</text>
+<text x="369" y="736" text-anchor="middle">25%</text>
+<text x="572" y="736" text-anchor="middle">50%</text>
+<text x="775" y="736" text-anchor="middle">75%</text>
+<text x="983" y="736" text-anchor="end">$3.1</text>
+</g>
+<g>
+<text x="6" y="794" font-size="13" fill="#605c54">Opus 5.5 (high)</text>
+<line x1="166" x2="166" y1="758" y2="814" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="758" y2="814" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="758" y2="814" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="758" y2="814" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="758" y2="814" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="814" y2="814" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="261.16581177321245" cy="805" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="298.09929867290225" cy="805" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="317.8617711167047" cy="805" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="403.54770793301765" cy="805" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="403.73645706836817" cy="793" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="612.36358745956" cy="805" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="623.2411335927058" cy="793" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="807.4914336973683,798 809.3429572420896,802.4515964677189 814.1488293114344,802.8368810393754 810.487261723698,805.973403532281 811.6059304634156,810.6631189606246 807.4914336973683,808.15 803.376936931321,810.6631189606246 804.4956056710386,805.973403532281 800.8340380833022,802.8368810393754 805.639910152647,802.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="807.4914336973683" y="795">Astra (xhigh)</text>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="891.8890539682011" cy="805" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="906.6347171925665" cy="805" r="4.8"/>
+<path d="M978 799l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="828" text-anchor="start">0%</text>
+<text x="369" y="828" text-anchor="middle">25%</text>
+<text x="572" y="828" text-anchor="middle">50%</text>
+<text x="775" y="828" text-anchor="middle">75%</text>
+<text x="983" y="828" text-anchor="end">$3.46</text>
+</g>
+<g>
+<text x="6" y="892" font-size="13" fill="#605c54">Sonnet 5.5 (xhigh)</text>
+<line x1="166" x2="166" y1="850" y2="918" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="850" y2="918" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="850" y2="918" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="850" y2="918" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="850" y2="918" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="918" y2="918" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="246.57639637933676" cy="909" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="277.8477870673331" cy="909" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="294.580569391119" cy="909" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="356.7191099667511" cy="909" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="367.1304050978688" cy="897" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="367.2902180061273" cy="885" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="537.7342571350174" cy="909" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="543.933720968565" cy="897" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="553.1436825348844" cy="909" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="709.1474504597013,902 710.9989740044226,906.4515964677189 715.8048460737674,906.8368810393754 712.143278486031,909.973403532281 713.2619472257486,914.6631189606246 709.1474504597013,912.15 705.032953693654,914.6631189606246 706.1516224333716,909.973403532281 702.4900548456352,906.8368810393754 707.29592691498,906.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="709.1474504597013" y="899">Astra (xhigh)</text>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="780.6064752681209" cy="909" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="793.0915513968691" cy="897" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="853.516164060488" cy="909" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="908.6989562490185" cy="909" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="920.5764159093111" cy="897" r="4.8"/>
+<path d="M978 903l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="932" text-anchor="start">0%</text>
+<text x="369" y="932" text-anchor="middle">25%</text>
+<text x="572" y="932" text-anchor="middle">50%</text>
+<text x="775" y="932" text-anchor="middle">75%</text>
+<text x="983" y="932" text-anchor="end">$4.09</text>
+</g>
+<g>
+<text x="6" y="990" font-size="13" fill="#605c54">Opus 5.5 (medium)</text>
+<line x1="166" x2="166" y1="954" y2="1010" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="954" y2="1010" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="954" y2="1010" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="954" y2="1010" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="954" y2="1010" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1010" y2="1010" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="300.5187138134128" cy="1001" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="352.7249112052925" cy="1001" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="380.65954787133126" cy="1001" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="484.3970805989694" cy="1001" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="501.7782752552366" cy="1001" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="502.04507580522045" cy="989" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="786.5938264448182" cy="1001" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="796.9435558779338" cy="989" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="812.3191775220157,994 814.170701066737,998.4515964677189 818.9765731360818,998.8368810393754 815.3150055483454,1001.973403532281 816.433674288063,1006.6631189606246 812.3191775220157,1004.15 808.2046807559684,1006.6631189606246 809.323349495686,1001.973403532281 805.6617819079496,998.8368810393754 810.4676539772944,998.4515964677189"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="812.3191775220157" y="979">Astra (high)</text>
+<path d="M978 995l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1024" text-anchor="start">0%</text>
+<text x="369" y="1024" text-anchor="middle">25%</text>
+<text x="572" y="1024" text-anchor="middle">50%</text>
+<text x="775" y="1024" text-anchor="middle">75%</text>
+<text x="983" y="1024" text-anchor="end">$2.45</text>
+</g>
+<g>
+<text x="6" y="1088" font-size="13" fill="#605c54">Sonnet 5.5 (high)</text>
+<line x1="166" x2="166" y1="1046" y2="1114" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1046" y2="1114" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1046" y2="1114" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1046" y2="1114" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1046" y2="1114" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1114" y2="1114" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="294.6787389240736" cy="1105" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="357.27113108393667" cy="1105" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="364.8592475651434" cy="1093" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="367.5228077554543" cy="1081" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="445.7330372647858" cy="1105" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="487.58198344469844" cy="1105" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="603.678999316186" cy="1105" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="642.9914299986879" cy="1105" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="669.0302393953759" cy="1105" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="669.4299339391255,1086 671.2814574838468,1090.451596467719 676.0873295531916,1090.8368810393754 672.4257619654552,1093.973403532281 673.5444307051728,1098.6631189606246 669.4299339391255,1096.15 665.3154371730782,1098.6631189606246 666.4341059127958,1093.973403532281 662.7725383250594,1090.8368810393754 667.5784103944042,1090.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="669.4299339391255" y="1083">Sol (max)</text>
+<path d="M978 1099l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1128" text-anchor="start">0%</text>
+<text x="369" y="1128" text-anchor="middle">25%</text>
+<text x="572" y="1128" text-anchor="middle">50%</text>
+<text x="775" y="1128" text-anchor="middle">75%</text>
+<text x="983" y="1128" text-anchor="end">$1.64</text>
+</g>
+<g>
+<text x="6" y="1192" font-size="13" fill="#605c54">Haiku 5.5 (max)</text>
+<line x1="166" x2="166" y1="1150" y2="1218" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1150" y2="1218" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1150" y2="1218" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1150" y2="1218" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1150" y2="1218" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1218" y2="1218" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="199.6403929953856" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="239.48821021586718" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="245.9226653526859" cy="1197" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="278.8760659586323" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="333.78166299058694" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="340.43790429040143" cy="1197" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="342.774360166797" cy="1185" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="411.3798119962871" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="448.08940713842094" cy="1209" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="513.399380917993" cy="1209" r="4.8"/>
+<circle fill="steelblue" stroke="white" stroke-width="0.8" cx="539.2984915616305" cy="1209" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="549.9288759635135" cy="1197" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="584.4134579217693" cy="1209" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="607.2545145836554" cy="1209" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="607.6051237678984,1190 609.4566473126197,1194.451596467719 614.2625193819645,1194.8368810393754 610.6009517942281,1197.973403532281 611.7196205339457,1202.6631189606246 607.6051237678984,1200.15 603.4906270018511,1202.6631189606246 604.6092957415686,1197.973403532281 600.9477281538323,1194.8368810393754 605.753600223177,1194.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="607.6051237678984" y="1187">Sol (max)</text>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="741.3106018615276" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="789.4342492634531" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="809.382249897232" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="848.9662857221502" cy="1209" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="878.2805703939194" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="895.008861478356" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="922.3142369686902" cy="1209" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="952.9159276748597" cy="1209" r="4.8"/>
+<path d="M978 1203l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1232" text-anchor="start">0%</text>
+<text x="369" y="1232" text-anchor="middle">25%</text>
+<text x="572" y="1232" text-anchor="middle">50%</text>
+<text x="775" y="1232" text-anchor="middle">75%</text>
+<text x="983" y="1232" text-anchor="end">$1.87</text>
+</g>
+<g>
+<text x="6" y="1290" font-size="13" fill="#605c54">Opus 5.5 (low)</text>
+<line x1="166" x2="166" y1="1254" y2="1310" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1254" y2="1310" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1254" y2="1310" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1254" y2="1310" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1254" y2="1310" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1310" y2="1310" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="230.31959830370354" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="306.5076379990881" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="318.8101568715683" cy="1289" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="381.816242740013" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="486.79438452940144" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="499.5209530530009" cy="1289" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="503.9881988263991" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="635.160123712121" cy="1301" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="705.3479605116942,1294 707.1994840564155,1298.451596467719 712.0053561257603,1298.8368810393754 708.3437885380239,1301.973403532281 709.4624572777415,1306.6631189606246 705.3479605116942,1304.15 701.2334637456469,1306.6631189606246 702.3521324853645,1301.973403532281 698.6905648976281,1298.8368810393754 703.4964369669729,1298.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="705.3479605116942" y="1291">Sol (xhigh)</text>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="830.2190129784027" cy="1301" r="4.8"/>
+<circle fill="steelblue" stroke="white" stroke-width="0.8" cx="879.7374711382237" cy="1301" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="900.0625028534256" cy="1301" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="965.996169547819" cy="1289" r="4.8"/>
+<path d="M978 1295l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1324" text-anchor="start">0%</text>
+<text x="369" y="1324" text-anchor="middle">25%</text>
+<text x="572" y="1324" text-anchor="middle">50%</text>
+<text x="775" y="1324" text-anchor="middle">75%</text>
+<text x="983" y="1324" text-anchor="end">$0.976</text>
+</g>
+<g>
+<text x="6" y="1382" font-size="13" fill="#605c54">Haiku 5.5 (xhigh)</text>
+<line x1="166" x2="166" y1="1346" y2="1402" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1346" y2="1402" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1346" y2="1402" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1346" y2="1402" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1346" y2="1402" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1402" y2="1402" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="223.4400070487522" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="291.47901308342625" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="302.46566084537255" cy="1381" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="358.7326480754431" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="452.4823816461543" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="463.84772292596585" cy="1381" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="467.8371543820035" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="584.9789974398204" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="647.6595792038394" cy="1393" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="759.1744879258337" cy="1393" r="4.8"/>
+<circle fill="steelblue" stroke="white" stroke-width="0.8" cx="803.3964771912684" cy="1393" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="821.5475539357899" cy="1393" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="880.4289894477707" cy="1393" r="4.8"/>
+<circle fill="chocolate" stroke="white" stroke-width="0.8" cx="891.1488963497018" cy="1381" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="919.4294391702113" cy="1393" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="920.0280943053352,1374 921.8796178500565,1378.451596467719 926.6854899194013,1378.8368810393754 923.023922331665,1381.973403532281 924.1425910713825,1386.6631189606246 920.0280943053352,1384.15 915.9135975392879,1386.6631189606246 917.0322662790055,1381.973403532281 913.3706986912691,1378.8368810393754 918.1765707606139,1378.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="920.0280943053352" y="1371">Sol (max)</text>
+<path d="M978 1387l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1416" text-anchor="start">0%</text>
+<text x="369" y="1416" text-anchor="middle">25%</text>
+<text x="572" y="1416" text-anchor="middle">50%</text>
+<text x="775" y="1416" text-anchor="middle">75%</text>
+<text x="983" y="1416" text-anchor="end">$1.09</text>
+</g>
+<g>
+<text x="6" y="1474" font-size="13" fill="#605c54">Sonnet 5.5 (medium)</text>
+<line x1="166" x2="166" y1="1438" y2="1494" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1438" y2="1494" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1438" y2="1494" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1438" y2="1494" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1438" y2="1494" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1494" y2="1494" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="246.37554482869206" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="341.5822215095996" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="356.9557885594412" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="435.68993200492355" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="566.8735146757117" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="582.7769858705107" cy="1485" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="588.3593794548916" cy="1473" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="752.2754362551268" cy="1485" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="839.9840938321779,1478 841.8356173768992,1482.451596467719 846.641489446244,1482.8368810393754 842.9799218585076,1485.973403532281 844.0985905982252,1490.6631189606246 839.9840938321779,1488.15 835.8695970661306,1490.6631189606246 836.9882658058482,1485.973403532281 833.3266982181118,1482.8368810393754 838.1325702874566,1482.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="839.9840938321779" y="1475">Sol (xhigh)</text>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="959.3540040561585" cy="1485" r="4.8"/>
+<path d="M978 1479l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1508" text-anchor="start">0%</text>
+<text x="369" y="1508" text-anchor="middle">25%</text>
+<text x="572" y="1508" text-anchor="middle">50%</text>
+<text x="775" y="1508" text-anchor="middle">75%</text>
+<text x="983" y="1508" text-anchor="end">$0.781</text>
+</g>
+<g>
+<text x="6" y="1566" font-size="13" fill="#605c54">Haiku 5.5 (high)</text>
+<line x1="166" x2="166" y1="1530" y2="1586" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1530" y2="1586" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1530" y2="1586" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1530" y2="1586" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1530" y2="1586" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1586" y2="1586" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="260.87957517306" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="373.26660852227303" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="391.4143861042774" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="443.36609935389237" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="484.35636363791446" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="639.2124535096839" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="657.9857581753697" cy="1577" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="664.5755129678723" cy="1565" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="858.0707591450118" cy="1577" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="961.6067312823893,1570 963.4582548271106,1574.451596467719 968.2641268964554,1574.8368810393754 964.602559308719,1577.973403532281 965.7212280484366,1582.6631189606246 961.6067312823893,1580.15 957.492234516342,1582.6631189606246 958.6109032560596,1577.973403532281 954.9493356683232,1574.8368810393754 959.755207737668,1574.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="954.2578125" y="1567">Sol (xhigh)</text>
+<path d="M978 1571l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1600" text-anchor="start">0%</text>
+<text x="369" y="1600" text-anchor="middle">25%</text>
+<text x="572" y="1600" text-anchor="middle">50%</text>
+<text x="775" y="1600" text-anchor="middle">75%</text>
+<text x="983" y="1600" text-anchor="end">$0.661</text>
+</g>
+<g>
+<text x="6" y="1658" font-size="13" fill="#605c54">Sonnet 5.5 (low)</text>
+<line x1="166" x2="166" y1="1622" y2="1678" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1622" y2="1678" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1622" y2="1678" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1622" y2="1678" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1622" y2="1678" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1678" y2="1678" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="279.2824016370165" cy="1669" r="4.8"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="288.7076973488293" cy="1657" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="370.1024676497328" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="434.05777979801536" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="457.5282895997788" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="489.58247491304473" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="524.7174090130895" cy="1669" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="574.3964787874111" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="577.7300930901201" cy="1657" r="4.8"/>
+<circle fill="cornflowerblue" stroke="white" stroke-width="0.8" cx="749.3769610705112" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="778.0053807265641" cy="1669" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="802.2848843283933" cy="1669" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="810.8074102272129,1650 812.6589337719342,1654.451596467719 817.464805841279,1654.8368810393754 813.8032382535426,1657.973403532281 814.9219069932602,1662.6631189606246 810.8074102272129,1660.15 806.6929134611656,1662.6631189606246 807.8115822008832,1657.973403532281 804.1500146131468,1654.8368810393754 808.9558866824916,1654.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="810.8074102272129" y="1647">Sol (medium)</text>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="947.3358732098416" cy="1669" r="4.8"/>
+<path d="M978 1663l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1692" text-anchor="start">0%</text>
+<text x="369" y="1692" text-anchor="middle">25%</text>
+<text x="572" y="1692" text-anchor="middle">50%</text>
+<text x="775" y="1692" text-anchor="middle">75%</text>
+<text x="983" y="1692" text-anchor="end">$0.511</text>
+</g>
+<g>
+<text x="6" y="1750" font-size="13" fill="#605c54">Haiku 5.5 (medium)</text>
+<line x1="166" x2="166" y1="1714" y2="1770" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1714" y2="1770" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1714" y2="1770" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1714" y2="1770" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1714" y2="1770" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1770" y2="1770" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="334.2210794764161" cy="1761" r="4.8"/>
+<circle fill="slateblue" stroke="white" stroke-width="0.8" cx="348.2173701280392" cy="1761" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="469.0862423084361" cy="1761" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="564.0580251481788" cy="1761" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="598.9110511933497" cy="1761" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="646.5105863127809" cy="1761" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="698.6849439908668" cy="1761" r="4.8"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="772.456921138726" cy="1761" r="4.8"/>
+<polygon fill="seagreen" stroke="white" stroke-width="0.8" points="777.4072416514973,1742 779.2587651962186,1746.451596467719 784.0646372655634,1746.8368810393754 780.403069677827,1749.973403532281 781.5217384175446,1754.6631189606246 777.4072416514973,1752.15 773.29274488545,1754.6631189606246 774.4114136251676,1749.973403532281 770.7498460374312,1746.8368810393754 775.555718106776,1746.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="777.4072416514973" y="1739">Terra (high)</text>
+<path d="M978 1755l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1784" text-anchor="start">0%</text>
+<text x="369" y="1784" text-anchor="middle">25%</text>
+<text x="572" y="1784" text-anchor="middle">50%</text>
+<text x="775" y="1784" text-anchor="middle">75%</text>
+<text x="983" y="1784" text-anchor="end">$0.344</text>
+</g>
+<g>
+<text x="6" y="1842" font-size="13" fill="#605c54">Haiku 5.5 (low)</text>
+<line x1="166" x2="166" y1="1806" y2="1862" stroke="#dedad2"/>
+<line x1="369" x2="369" y1="1806" y2="1862" stroke="#dedad2"/>
+<line x1="572" x2="572" y1="1806" y2="1862" stroke="#dedad2"/>
+<line x1="775" x2="775" y1="1806" y2="1862" stroke="#dedad2"/>
+<line x1="978" x2="978" y1="1806" y2="1862" stroke="#dedad2"/>
+<line x1="166" x2="978" y1="1862" y2="1862" stroke="black" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle fill="lightslategray" stroke="white" stroke-width="0.8" cx="531.8869726956073" cy="1853" r="4.8"/>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="630.4307168614629" cy="1853" r="4.8"/>
+<polygon fill="slateblue" stroke="white" stroke-width="0.8" points="669.0721720284773,1846 670.9236955731986,1850.451596467719 675.7295676425434,1850.8368810393754 672.068000054807,1853.973403532281 673.1866687945246,1858.6631189606246 669.0721720284773,1856.15 664.95767526243,1858.6631189606246 666.0763440021476,1853.973403532281 662.4147764144112,1850.8368810393754 667.220648483756,1850.451596467719"/>
+<text text-anchor="middle" fill="#605c54" pointer-events="none" x="669.0721720284773" y="1843">Muse Ember (max)</text>
+<circle fill="seagreen" stroke="white" stroke-width="0.8" cx="716.1068321690301" cy="1853" r="4.8"/>
+<path d="M978 1847l6 6 -6 6 -6 -6z" fill="chocolate"/>
+<text x="166" y="1876" text-anchor="start">0%</text>
+<text x="369" y="1876" text-anchor="middle">25%</text>
+<text x="572" y="1876" text-anchor="middle">50%</text>
+<text x="775" y="1876" text-anchor="middle">75%</text>
+<text x="983" y="1876" text-anchor="end">$0.125</text>
+</g>
+<path d="M171 1901l5 5 -5 5 -5 -5z" fill="chocolate"/>
+<text x="181" y="1910">Claude target</text>
+<polygon points="294.9,1900.5 296.35476849942387,1903.997682938922 300.13081083962334,1904.3004065309378 297.2538648778305,1906.764817061078 298.13281888760855,1910.4495934690622 294.9,1908.475 291.6671811123914,1910.4495934690622 292.54613512216946,1906.764817061078 289.6691891603766,1904.3004065309378 293.4452315005761,1903.997682938922" fill="black"/>
+<text x="304.9" y="1910">Highest-scoring match</text>
+<circle cx="477.19999999999993" cy="1906" r="4.4" fill="#fff" stroke="seagreen" stroke-dasharray="1.7 1.5"/>
+<text x="487.19999999999993" y="1910">Below target score</text>
+</svg>
