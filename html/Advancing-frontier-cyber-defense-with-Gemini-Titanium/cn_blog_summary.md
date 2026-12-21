@@ -1,17 +1,21 @@
-# Gemini Titanium：从漏洞挖掘到修复的端到端网安模型
+# Gemini Titanium：打通漏洞发现、利用验证与修复
 
-在 Wiz 的一次授权渗透测试中，Gemini Titanium 从 JavaScript 文件里一条隐藏路由入手，绕过内部代理白名单，拿到未认证的云资源访问权限，单次运行仅花 15 分钟；此前的智能体在同一目标跑了 370 多个小时，关键漏洞发现数仍为零。这解释了谷歌 DeepMind 在 2026 年 12 月 16 日推出 Titanium 的原因：把漏洞发现、利用验证、渗透测试、补丁修复、逆向、安全运营和 AI 红队测试串成自动化防御链。
+370 多个智能体小时没有发现严重问题，换用 Gemini Titanium 后，Wiz 的 Red Agent 在单个授权目标的一次运行中只用 15 分钟，就从 JavaScript 隐蔽路由出发，绕过内部代理白名单，获得未授权云访问。这组对比点明了 Google DeepMind 于 2026 年 12 月 16 日发布这款模型的价值：把漏洞发现、利用验证、修复、逆向、渗透测试和安全运营串成完整任务。
 
-## 真实环境与基准证据
+## 真实任务给出了什么证据
 
-在真实工作流中，Chrome 团队用 CodeMender 测试 Chromium 多进程 C++ 代码库，报告 Titanium 发现的已验证漏洞数是同类竞品的 5 倍（含 140 个未知漏洞），超 97% 案例的补丁质量优于其他受测主流模型。Mandiant 的隔离实验中，它逐字节重建了独立程序近 99.05% 的内容（此前模型不足 1%）；在含 9 台计算机、横跨多域、预埋 37 个漏洞的网络里，从零权限起步两小时内走通所有已知提权路径。5 位研究员在 48 小时测试中，也用它在互联网关键系统上报告了 100 多个零日漏洞。
+Chrome 安全团队将 Titanium 接入 CodeMender，在 Chromium 多进程 C++ 代码库中，发现的已验证漏洞数量是同级竞争模型的 5 倍，其中包括 140 个未知漏洞；补丁质量优于其他受测领先模型的案例占比高于 97%。这些结果属于该团队的代码库与流程。
 
-基准方面，谷歌报告 Titanium 在 SEC-bench Pro 漏洞发现上取得 92.2% 的 pass@1 新高；ExploitBench PLUS 的 Chrome 任意代码执行率为 63.5%；黑盒渗透测试比 Gemini 4 Neon 提升 14.6 个百分点；PostExploitBench 以比 Neon 少 40% 的工具调用登顶；内部提示词注入与网络越狱红队测试的攻击成功率分别为 65.3% 和 58.4%。
+Mandiant 在隔离演练中报告，Titanium 逐字节重建了独立程序的近 99.05%，上一代 Google 模型低于 1%；面对 9 台计算机、多域网络和 37 个漏洞，它从零权限出发，两小时内完成所有已知提权路径。SecOps 七项基准中，真实客户告警准确率为 85.2%，模拟根因分析为 79.9%，速度是此前最高分模型的 2.3 倍以上。
 
-## 高门槛开放与限制
+Google 还向五位研究人员及团队开放 48 小时早期访问，参与者报告了 100 多个零日漏洞，均在走负责任披露流程。Justin Gardner 称，曾让其他前沿模型停滞数周的问题在两小时内全部解决；其他团队也报告了严重漏洞和可用利用。不过，这些属于短期使用反馈，漏洞细节尚未展开，并非独立复现实验。
 
-由于攻防能力重叠，模型未直接公开，而是置于新设的 Fairwind Beacon 层级，仅向通过审查的关键基础设施运营方、盟国政府及授权红队开放。它基于 Gemini 4 安全栈，默认开启 CBRN 防护与反蒸馏；在 Gray Swan 提示词注入基准 2.0 上，15 次尝试的攻击成功率（ASR@15）为 0.3%，低于 Neon 的 2.3%。目前部分合作伙伴已可通过 API 使用，定价为每百万输入 token 6 美元、输出 30 美元，后续将接入 CodeMender 等工具。
+能力评测进一步对应这条流程：SEC-bench Pro 复杂漏洞发现为 92.2% 的 pass@1；ExploitBench PLUS 中，对已知 Chrome JavaScript 引擎漏洞的任意代码执行成功率为 63.5%；SRE-Bench 逆向工程成功率为 99.2%。在 WebExploitBench v1.2 和 Google 内部渗透测试基准上，它比 Gemini 4 Neon 高 14.6 个百分点。不同任务与评分口径不能合并为统一提升幅度。
 
-回到开头的 15 分钟案例，Titanium 的价值在于把“发现线索—组合绕过—验证影响—生成补丁”这条依赖资深工程师的链路变成自动化流程。不过，文中数据均来自谷歌及合作方早期测试，模型尚未全面开放；普通团队更现实的路径是关注 CodeMender、Wiz Red Agent 与 Google SecOps 的后续集成。
+## 能力越强，访问越受约束
 
-> 本文参考自 [Advancing frontier cyber defense with Gemini Titanium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/)
+强大能力也带来滥用风险。Fairwind Beacon 只向经额外审查的关键基础设施运营方、盟友政府及获授权的红队和安全研究服务商开放，并采用更严格治理与安全控制。Titanium 在 Gray Swan 间接提示注入基准 2.0 上的 ASR@15 为 0.3%，低于 Neon 的 2.3%；这不代表真实场景零风险。每百万输入、输出 token 的价格分别为 6 美元和 30 美元。
+
+回到开头的 15 分钟攻击链，Titanium 最值得关注的是发现、验证与修复能否连成生产流程。现有证据主要来自 Google、合作伙伴和早期研究者，部分漏洞仍在披露或验证中；企业应先确认 Fairwind 资格，再用自己的漏洞确认成本、补丁质量和调查耗时做受控评估。
+
+> 本文参考自 [Advancing frontier cyber defense with Gemini Titanium](https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/)
