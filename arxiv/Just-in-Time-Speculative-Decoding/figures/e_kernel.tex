@@ -1,0 +1,12 @@
+\begin{tikzpicture}[pt/.style={circle, fill=black, inner sep=1.2pt}, lb/.style={font=\scriptsize}]
+    \node[pt, label={[lb]left:\emph{river}}] (r) at (0.6, -0.9) {};
+    \node[pt, label={[lb]left:\emph{savings}}] (s) at (0.6, -0.25) {};
+    \draw[->, thick, gray!70!black] (r) -- ++(1.5, 0.2);
+    \draw[->, thick, gray!70!black] (s) -- ++(1.5, 0.2);
+    \node[lb, align=center] at (1.35, -1.45) {linear: same shift};
+    \node[pt, label={[lb]left:\emph{river}}] (r2) at (4.6, -0.9) {};
+    \node[pt, label={[lb]left:\emph{savings}}] (s2) at (4.6, -0.25) {};
+    \draw[->, thick, figtarget] (r2) -- ++(1.5, -0.25);
+    \draw[->, thick, figtarget] (s2) -- ++(1.3, 0.35);
+    \node[lb, align=center] at (5.35, -1.45) {target model: depends\\on the context};
+\end{tikzpicture}

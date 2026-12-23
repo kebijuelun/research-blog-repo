@@ -1,0 +1,34 @@
+\begin{tikzpicture}[
+    sq/.style={draw=gray!70, fill=gray!12, circle, minimum size=0.62cm, inner sep=0pt, font=\scriptsize},
+    ac/.style={draw=figaccepted, fill=figaccepted!20, very thick, circle, minimum size=0.62cm, inner sep=0pt, font=\scriptsize},
+    rj/.style={draw=figrejected, fill=white, circle, minimum size=0.62cm, inner sep=0pt, font=\scriptsize},
+    ae/.style={figaccepted, very thick},
+    re/.style={figrejected, thick, dashed},
+    lb/.style={font=\scriptsize, align=center},
+]
+    \node[sq] (s1) at (0, 0) {$\evx_{n-2}$};
+    \node[sq] (s2) at (1.15, 0) {$\evx_{n-1}$};
+    \node[sq] (r) at (2.3, 0) {$\evx_n$};
+    \node[ac] (a) at (3.6, 0.75) {a};
+    \node[rj] (b) at (3.6, -0.75) {b};
+    \node[ac] (d) at (4.9, 1.3) {d};
+    \node[rj] (c) at (4.9, 0.3) {c};
+    \node[rj] (e) at (4.9, -0.75) {e};
+
+    \draw[ae] (-0.75, 0) -- (s1);
+    \draw[ae] (s1) -- (s2);
+    \draw[ae] (s2) -- (r);
+    \draw[ae] (r) -- (a);
+    \draw[ae] (a) -- (d);
+    \draw[re] (r) -- (b);
+    \draw[re] (a) -- (c);
+    \draw[re] (b) -- (e);
+
+    \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (-0.75, -0.5) -- (2.6, -0.5)
+        node[lb, midway, below=5pt] {sequence: prompt and earlier steps};
+    \draw[decorate, decoration={brace, amplitude=4pt}] (3.2, 1.85) -- (5.3, 1.85)
+        node[lb, midway, above=5pt] {verified tree};
+
+    \node[lb, anchor=west] at (2.6, -1.75) {\textcolor{figaccepted}{\rule[2pt]{0.5cm}{1.2pt}} accepted pairs: $k + 1 = 3$};
+    \node[lb, anchor=west] at (2.6, -2.2) {\textcolor{figrejected}{\rule[2pt]{0.15cm}{0.8pt}\,\rule[2pt]{0.15cm}{0.8pt}\,\rule[2pt]{0.15cm}{0.8pt}} rejected pairs: $m - k = 3$};
+\end{tikzpicture}

@@ -1,0 +1,62 @@
+\begin{tikzpicture}[
+    lb/.style={font=\scriptsize, align=center},
+    op/.style={font=\large},
+]
+    \def\S{2.4}  %
+    \def\K{0.5}  %
+    \def\R{0.4}  %
+
+    \fill[gray!20] (0, 0) rectangle (\S, \S);
+    \fill[figrejected!25] (0, \S-\R) rectangle (\S, \S);
+    \fill[figrejected!25] (0, 0) rectangle (\R, \S);
+    \fill[white] (0, 0) rectangle (\S, \K);
+    \fill[white] (\S-\K, 0) rectangle (\S, \S);
+    \draw (0, 0) rectangle (\S, \S);
+    \draw[gray] (0, \K) -- (\S, \K); \draw[gray] (\S-\K, 0) -- (\S-\K, \S);
+    \draw[gray] (0, \S-\R) -- (\S, \S-\R); \draw[gray] (\R, 0) -- (\R, \S);
+    \node[lb] at (\S-\K/2, \K/2) {$\mathbf{0}$};
+    \node[lb] at (\S/2, -0.3) {$\bar{\mP}$};
+    \node[lb, anchor=east, text=figrejected] at (-0.05, \S-\R/2) {$r$ forgotten};
+    \node[lb, anchor=east] at (-0.05, \K/2) {$k_\text{new}$ new};
+
+    \node[op] at (\S+0.4, \S/2) {$+$};
+
+    \begin{scope}[xshift=\S cm + 0.8cm]
+        \fill[figdraft!25] (0, 0) rectangle (\K, \S); \draw (0, 0) rectangle (\K, \S);
+        \node[lb] at (\K/2, -0.3) {$\mU$};
+        \fill[figdraft!45] (\K+0.15, \S/2-\K/2) rectangle (2*\K+0.15, \S/2+\K/2); \draw (\K+0.15, \S/2-\K/2) rectangle (2*\K+0.15, \S/2+\K/2);
+        \node[lb] at (1.5*\K+0.15, \S/2-\K/2-0.3) {$\mM^{-1}$};
+        \fill[figdraft!25] (2*\K+0.3, \S/2-\K/2) rectangle (2*\K+0.3+\S, \S/2+\K/2); \draw (2*\K+0.3, \S/2-\K/2) rectangle (2*\K+0.3+\S, \S/2+\K/2);
+        \node[lb] at (2*\K+0.3+\S/2, \S/2-\K/2-0.3) {$\mU^\top$};
+        \node[lb] at (\K+0.15+\S/2, \S+0.3) {adds the new pairs (rank $k_\text{new}$)};
+    \end{scope}
+
+    \node[op] at (2*\S+2*\K+1.5, \S/2) {$-$};
+
+    \begin{scope}[xshift=2*\S cm + 2*\K cm + 1.9cm]
+        \fill[figrejected!25] (0, 0) rectangle (\R, \S); \draw (0, 0) rectangle (\R, \S);
+        \node[lb] at (\R/2, -0.3) {$\mG$};
+        \fill[figrejected!45] (\R+0.15, \S/2-\R/2) rectangle (2*\R+0.15, \S/2+\R/2); \draw (\R+0.15, \S/2-\R/2) rectangle (2*\R+0.15, \S/2+\R/2);
+        \node[lb] at (1.5*\R+0.15, \S/2-\R/2-0.3) {$\mG_\mathrm{r}^{-1}$};
+        \fill[figrejected!25] (2*\R+0.3, \S/2-\R/2) rectangle (2*\R+0.3+\S, \S/2+\R/2); \draw (2*\R+0.3, \S/2-\R/2) rectangle (2*\R+0.3+\S, \S/2+\R/2);
+        \node[lb] at (2*\R+0.3+\S/2, \S/2-\R/2-0.3) {$\mG^\top$};
+        \node[lb] at (\R+0.15+\S/2, \S+0.3) {removes the forgotten pairs (rank $r$)};
+    \end{scope}
+
+    \node[op] at (3*\S+2*\K+2*\R+2.7, \S/2) {$=$};
+
+    \begin{scope}[xshift=3*\S cm + 2*\K cm + 2*\R cm + 3.1cm]
+        \fill[gray!20] (0, 0) rectangle (\S, \S);
+        \fill[figdraft!12] (0, 0) rectangle (\S, \K);
+        \fill[figdraft!12] (\S-\K, 0) rectangle (\S, \S);
+        \fill[white] (0, \S-\R) rectangle (\S, \S);
+        \fill[white] (0, 0) rectangle (\R, \S);
+        \draw (0, 0) rectangle (\S, \S);
+        \draw[gray] (0, \K) -- (\S, \K); \draw[gray] (\S-\K, 0) -- (\S-\K, \S);
+        \draw[gray] (0, \S-\R) -- (\S, \S-\R); \draw[gray] (\R, 0) -- (\R, \S);
+        \node[lb] at (\R/2, \S-\R/2) {$\mathbf{0}$};
+        \node[lb] at (\S/2, -0.3) {new $\mP$};
+        \node[lb, anchor=west, text=figrejected] at (\S+0.05, \S-\R/2) {$r$ forgotten};
+        \node[lb, anchor=west] at (\S+0.05, \S/2-\R/2) {kept and new\\pairs};
+    \end{scope}
+\end{tikzpicture}

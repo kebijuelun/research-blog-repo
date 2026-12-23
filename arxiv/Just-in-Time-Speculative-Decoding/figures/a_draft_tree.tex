@@ -1,0 +1,37 @@
+\begin{tikzpicture}[
+    nd/.style={draw=gray!70, rounded corners=2pt, minimum width=1.2cm, minimum height=0.46cm, inner sep=1pt, font=\scriptsize, fill=white},
+    ex/.style={fill=figdraft!22},
+    kept/.style={draw=figaccepted, very thick},
+    dropped/.style={text=gray!60, draw=gray!40, dashed},
+    rt/.style={draw, fill=gray!12, rounded corners=2pt, minimum width=1.0cm, minimum height=0.46cm, font=\scriptsize},
+    ad/.style={font=\tiny, text=gray!80!black, inner sep=1pt},
+    lv/.style={font=\scriptsize},
+]
+    \node[rt] (r) at (0, 0) {The};
+
+    \node[nd, ex, kept] (a) at (1.6, 0.95) {cat \textbf{.60}};
+    \node[nd, ex, kept] (b) at (1.6, -0.95) {dog \textbf{.30}};
+
+    \node[nd, ex, kept] (c) at (3.25, 1.45) {sat \textbf{.42}};
+    \node[nd, dropped] (d) at (3.25, 0.45) {is \textbf{.12}};
+    \node[nd, ex, kept] (e) at (3.25, -0.45) {ran \textbf{.15}};
+    \node[nd, dropped] (f) at (3.25, -1.45) {is \textbf{.12}};
+
+    \node[nd, kept] (g) at (4.9, 1.85) {on \textbf{.21}};
+    \node[nd, dropped] (h) at (4.9, 1.05) {down \textbf{.13}};
+    \node[nd, dropped] (i) at (4.9, -0.05) {away \textbf{.09}};
+    \node[nd, dropped] (k) at (4.9, -0.85) {home \textbf{.03}};
+
+    \foreach \p/\c in {r/a, r/b, a/c, a/d, b/e, b/f, c/g, c/h, e/i, e/k} {
+        \draw (\p.east) -- (\c.west);
+    }
+
+    \node[ad, above=0pt of a] {$\langle 1 \rangle$};
+    \node[ad, below=0pt of b] {$\langle 2 \rangle$};
+    \node[ad, above=0pt of c] {$\langle 1, 1 \rangle$};
+    \node[ad, above=0pt of g] {$\langle 1, 1, 1 \rangle$};
+
+    \node[lv] at (1.6, -2.15) {$l = 1$};
+    \node[lv] at (3.25, -2.15) {$l = 2$};
+    \node[lv] at (4.9, -2.15) {$l = 3$};
+\end{tikzpicture}

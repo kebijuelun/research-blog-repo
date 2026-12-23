@@ -1,0 +1,60 @@
+\begin{tikzpicture}
+    \begin{axis}[
+        scale only axis, width={\columnwidth-19pt}, height={0.62\columnwidth-45pt},
+        xmin=-1.0, xmax=34.2, ymin=0, ymax=3.58,
+        xtick={2.5, 8.7, 14.4, 19.6, 23.8, 28.0, 32.2}, xticklabels={Qwen3-8B, R1-Llama-8B, Qwen3-32B, Qwen3-0.6B, SmolLM3-3B, Phi-4-r+, R1-Llama-70B}, major x tick style={draw=none},
+        xticklabel style={rotate=30, anchor=north east, font=\scriptsize, inner sep=1pt},
+        ytick={1, 2, 3}, yticklabels={$\times 1$, $\times 2$, $\times 3$},
+        tick label style={font=\scriptsize},
+        legend columns=4, legend style={font=\scriptsize, draw=none, fill=none, at={(0.5,1.02)}, anchor=south},
+        legend cell align=left,
+        offline legend/.style={legend image code/.code={\fill[##1] (0cm,-0.1cm) rectangle (0.6cm,0.1cm);}},
+        ymajorgrids, grid style={gray!20},
+    ]
+        \addlegendimage{empty legend}
+        \addlegendentry{Offline:}
+        \addlegendimage{offline legend, fill=methodsps!20, draw=none, postaction={pattern={Dots[distance=2pt, radius=0.4pt]}, pattern color=methodsps, draw=none}}
+        \addlegendentry{SpS}
+        \addlegendimage{offline legend, fill=methodeagletwo!20, draw=none, postaction={pattern={Lines[angle=45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeagletwo, draw=none}}
+        \addlegendentry{EAGLE-2}
+        \addlegendimage{offline legend, fill=methodeaglethree!20, draw=none, postaction={pattern={Lines[angle=-45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeaglethree, draw=none}}
+        \addlegendentry{EAGLE-3}
+        \addlegendimage{empty legend}
+        \addlegendentry{Online:}
+        \addlegendimage{area legend, fill=methodpld, draw=methodpld}
+        \addlegendentry{PLD}
+        \addlegendimage{area legend, fill=methodsamd, draw=methodsamd}
+        \addlegendentry{SAM-D}
+        \addlegendimage{area legend, fill=methodours, draw=methodours}
+        \addlegendentry{JIT (ours)}
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsps!20, draw=none, postaction={pattern={Dots[distance=2pt, radius=0.4pt]}, pattern color=methodsps, draw=none}, forget plot] coordinates {(0.0, 0.866)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodeagletwo!20, draw=none, postaction={pattern={Lines[angle=45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeagletwo, draw=none}, forget plot] coordinates {(1.0, 2.061)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodeaglethree!20, draw=none, postaction={pattern={Lines[angle=-45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeaglethree, draw=none}, forget plot] coordinates {(2.0, 2.796)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(3.0, 1.433)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(4.0, 1.459)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(5.0, 2.706)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodeaglethree!20, draw=none, postaction={pattern={Lines[angle=-45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeaglethree, draw=none}, forget plot] coordinates {(7.2, 3.109)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(8.2, 1.319)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(9.2, 1.345)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(10.2, 2.210)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsps!20, draw=none, postaction={pattern={Dots[distance=2pt, radius=0.4pt]}, pattern color=methodsps, draw=none}, forget plot] coordinates {(12.4, 1.595)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodeaglethree!20, draw=none, postaction={pattern={Lines[angle=-45, distance=2.5pt, line width=0.4pt]}, pattern color=methodeaglethree, draw=none}, forget plot] coordinates {(13.4, 1.811)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(14.4, 1.238)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(15.4, 1.249)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(16.4, 2.611)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(18.6, 1.351)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(19.6, 1.386)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(20.6, 2.588)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(22.8, 1.337)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(23.8, 1.518)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(24.8, 2.518)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(27.0, 1.199)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(28.0, 1.276)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(29.0, 2.004)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodpld, draw=methodpld, forget plot] coordinates {(31.2, 1.267)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodsamd, draw=methodsamd, forget plot] coordinates {(32.2, 1.305)};
+        \addplot[ybar, bar width=0.8, bar shift=0pt, fill=methodours, draw=methodours, forget plot, nodes near coords, nodes near coords style={font=\tiny, rotate=90, anchor=west, /pgf/number format/.cd, fixed, precision=2, zerofill}] coordinates {(33.2, 2.673)};
+
+        \draw[black!60, densely dashed] (axis cs:-1.0, 1) -- (axis cs:34.2, 1);
+    \end{axis}
+\end{tikzpicture}

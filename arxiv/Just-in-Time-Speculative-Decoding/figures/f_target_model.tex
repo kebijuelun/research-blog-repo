@@ -1,0 +1,38 @@
+\begin{tikzpicture}[
+    tok/.style={font=\scriptsize, minimum height=0.4cm},
+    lb/.style={font=\scriptsize},
+    tg/.style={draw=figtarget, fill=figtarget!10, rounded corners=3pt, font=\scriptsize, align=center},
+    rg/.style={draw=figdraft, fill=figdraft!12, rounded corners=3pt, font=\scriptsize, align=center, minimum height=0.6cm},
+    emb/.style={draw=figtarget, fill=white, rounded corners=1.5pt, font=\scriptsize, minimum width=0.6cm, minimum height=0.38cm, inner sep=1pt},
+]
+    \node[tok] (x1) at (0, 0) {$\evx_1$};
+    \node[tok] (x2) at (0.9, 0) {$\evx_2$};
+    \node[tok] at (1.7, 0) {$\dots$};
+    \node[tok] (xn) at (2.5, 0) {$\evx_{n-1}$};
+
+    \node[tg, minimum width=3.4cm, minimum height=0.6cm] (dec) at (1.25, 0.95) {$\vf_\text{dec.}$};
+    \foreach \t in {x1, x2, xn} { \draw[->] (\t.north) -- (\t.north |- dec.south); }
+    \node[emb] (hd1) at (2.5, 3.6) {$f_\text{head}$};
+    \draw[->] (xn |- dec.north) -- (hd1);
+    \node[lb] (p) at (2.5, 4.35) {$\evx_n \sim p(\cdot \mid \vx_{<n})$};
+    \draw[->] (hd1) -- (p);
+
+    \node[rg, minimum width=1.35cm] (dr) at (5.05, 2.55) {$\vf_\text{draft}$};
+    \draw[->] (2.5, 1.55) -| ([xshift=0.3cm]dr.south);
+    \draw[->] (p.east) -| (3.85, 1.95) -| ([xshift=-0.3cm]dr.south);
+    \node[emb] (hd2) at (5.05, 3.6) {$f_\text{head}$};
+    \draw[->] (dr) -- (hd2);
+    \node[lb] (q) at (5.05, 4.35) {$q(\cdot \mid \vx ; \epsilon)$};
+    \draw[->] (hd2) -- (q);
+
+    \node[rg, minimum width=1.35cm] (dr3) at (7.95, 2.55) {$\vf_\text{draft}$};
+    \draw[->] (5.05, 3.1) -| (6.3, 1.35) -| ([xshift=0.3cm]dr3.south);
+    \draw[->] (q.east) -| (6.75, 1.95) -| ([xshift=-0.3cm]dr3.south);
+    \node[lb, anchor=north] at (7.3, 1.95) {$\widehat{y}(\langle i \rangle)$};
+    \node[emb] (hd3) at (7.95, 3.6) {$f_\text{head}$};
+    \draw[->] (dr3) -- (hd3);
+    \node[lb] (qi) at (7.95, 4.35) {$q(\cdot \mid \vx ; \langle i \rangle)$};
+    \draw[->] (hd3) -- (qi);
+    \draw[gray] (6.9, 0.95) rectangle (9.15, 4.7);
+    \node[lb, anchor=north east, text=gray] at (9.15, 0.95) {$i \in [b]$};
+\end{tikzpicture}
