@@ -1,495 +1,458 @@
-# JIT：用在线核回归免训练加速投机解码
+# JIT：边生成边学草稿器，提速 2.0–2.7 倍
 
-这篇工作解决的是投机解码对离线草稿模型的依赖：草稿模型通常要针对特定目标模型单独训练，新模型发布时无法立即使用，也难以适应当前回答。这个问题直接关系到 LLM 推理成本，因为草稿模型的质量决定了每次目标模型前向计算能产出多少 token。JIT 的核心思路是，把验证阶段已经算出的目标模型隐藏状态当作监督信号，在生成过程中在线拟合一个核岭回归器，并用闭式低秩更新持续加入新样本、遗忘旧样本。在 7 个 0.6B 到 70B 的目标模型、10 个数据集的采样实验中，JIT 的跨数据集平均加速为 2.0× 到 2.7×，明显高于其他免训练方法的 1.2× 到 1.5×，并在多个长推理任务上超过训练好的 EAGLE-3。
+大模型自回归解码逐 token 串行生成，投机解码（Speculative Decoding）虽然能用小草稿模型提议、大目标模型并行验证来加速，但主流高性能草稿模型必须为特定目标模型离线训练，模型一换就得重训。JIT（Just-in-Time）Speculative Decoding 给出的思路是：干脆不预训练草稿模型，而是把每次验证时目标模型顺手算出的隐藏特征当作监督信号，在当前这条回答里边生成边拟合一个核岭回归草稿器。它无需任何离线训练，拿到新目标模型即可使用，同时保持投机解码的精确采样分布。在 7 个参数量从 0.6B 到 70B 的目标模型、10 个数据集上，JIT 相对自回归解码取得 **2.0× 到 2.7×** 的平均加速，在所有目标模型上都超过了 PLD、SAM-D 等免训练方法，并能在长文本任务上追平甚至反超第三方训练的 EAGLE-3。
 
-## 投机解码为什么需要草稿模型
+## 投机解码与动态草稿树：问题出在哪里
 
-自回归语言模型把序列概率分解为条件概率的连乘：
-
-$$
-p(\mathbf{y}\mid\mathbf{x})=\prod_{i=1}^{|\mathbf{y}|}p(y_i\mid\mathbf{x}\mathbin{.}\mathbf{y}_{<i})
-$$
-
-这里 $\mathbf{x}$ 是前缀，$\mathbf{y}$ 是待生成的续写。现代 Transformer 可以并行计算多个位置的分数，但采样仍然必须沿着位置依次进行：不得到前一个 token，就无法确定后一个 token 的条件分布。
-
-投机解码利用的正是“顺序采样”和“并行打分”之间的不对称。便宜的草稿模型 $q$ 先提出一段候选，昂贵的目标模型 $p$ 再用一次前向计算验证整段候选。如果多个候选被接受，一次目标模型前向计算就能推进多个 token。
-
-### 精确采样：草稿可以错，最终分布不能变
-
-对一个候选 token $\widehat{y}$，标准投机采样按以下概率接受它：
+自回归语言模型把序列 $\mathbf{y}$ 在给定前缀 $\mathbf{x}$ 下的概率分解为逐位置条件概率的乘积：
 
 $$
-\min\left(1,\frac{p(\widehat{y}\mid\mathbf{x})}{q(\widehat{y}\mid\mathbf{x})}\right)
+p(\mathbf{y} \mid \mathbf{x}) = \prod_{i=1}^{|\mathbf{y}|} p(\mathbf{y}_i \mid \mathbf{x} \oplus \mathbf{y}_{<i})
 $$
 
-如果拒绝，则从调整后的分布采样：
+其中 $\oplus$ 表示序列拼接。采样必须一个位置接一个位置进行，但模型本身却能对一整段位置并行打分。投机解码正是利用这种「串行采样难、并行验证易」的不对称性：草稿分布 $q$ 先提出候选，目标分布 $p$ 用一次前向传播同时评估多个候选。
+
+单 token 的投机采样（Speculative Sampling）分三步，并且无论草稿模型好坏，最终返回的 token 都严格服从目标分布 $p$：
+
+1. 从草稿分布采样候选 token：$\hat{y} \sim q(\cdot \mid \mathbf{x})$。
+2. 以 $\min(1, p(\hat{y} \mid \mathbf{x}) / q(\hat{y} \mid \mathbf{x}))$ 的概率接受 $\hat{y}$。
+3. 若拒绝，则按下面的调整分布重新采样一个 token：
 
 $$
-\frac{\max\left(0,p(y\mid\mathbf{x})-q(y\mid\mathbf{x})\right)}{\sum_{y'\in V}\max\left(0,p(y'\mid\mathbf{x})-q(y'\mid\mathbf{x})\right)}
+\frac{\max(0, p(y \mid \mathbf{x}) - q(y \mid \mathbf{x}))}{\sum_{y' \in V} \max(0, p(y' \mid \mathbf{x}) - q(y' \mid \mathbf{x}))}
 $$
 
-无论 $q$ 是什么，这个接受—修正过程返回的 token 都服从目标分布 $p$。实际使用时，草稿模型自回归生成 $\gamma$ 个 token，目标模型一次算出 $\gamma+1$ 个条件分布，再按顺序验证。保留最长的已接受前缀，并在第一个拒绝位置采样 bonus token；如果全部接受，则在草稿末尾从目标分布采样 bonus token。
+实际使用时，草稿模型一次自回归生成 $\gamma$ 个 token，目标模型在一次前向中算出 $\gamma + 1$ 个条件分布，从前往后依次验证。保留最长接受前缀，在第一个被拒绝的位置用调整分布采样一个 **bonus token**；如果全部接受，则在草稿末尾从目标分布补采样一个 token。因此一次目标模型前向可以产出 1 到 $\gamma + 1$ 个 token。衡量草稿质量的核心指标是 **平均接受长度** $\tau$，即每次目标模型前向平均产出的 token 数。
 
-因此，一步可以生成 1 到 $\gamma+1$ 个 token。论文把每次目标模型前向计算平均产出的 token 数记为平均接受长度 $\tau$，它同时包含被接受的草稿 token 和 bonus token。$\tau$ 越大，通常越有机会加速，但最终墙钟时间还要扣除生成草稿本身的开销。
+### EAGLE-2 的动态草稿树与多轮验证
 
-### 从草稿链到动态草稿树
+EAGLE-2 把单链草稿推广为按前缀动态构建的草稿树，树深为 $\gamma$，根节点是前缀最后一个 token $x_n$。构建分两个阶段：
 
-EAGLE-2 把一条候选链扩展为草稿树。树以当前前缀最后一个 token 为根，深度为 $\gamma$，构建分两步：
+- **生长候选树**：从根出发按层做宽度为 $b$、深度为 $\gamma$ 的束搜索，用草稿模型给分支打分，每层只扩展价值最高的 $b$ 个节点。
+- **裁剪草稿树**：从候选树中挑出价值最高的 $m$ 个节点组成最终草稿树。因为节点价值是路径概率的连乘，每个因子不超过 1，所以子节点价值不会高于父节点；平局时优先保留浅层节点，选出的 $m$ 个节点天然连成一棵树。
 
-1. 用草稿概率作为分支价值，逐层做宽度为 $b$ 的 beam search；每层只扩展价值最高的 $b$ 个节点，其余节点暂时留在候选树中。
-2. 从候选树选出价值最高的 $m$ 个节点组成最终草稿树，丢弃其余节点。由于节点价值不会超过父节点，并优先选择较浅节点处理并列，选出的树保持连通。
+节点用 Gorn 地址 $\mathbf{a} = \langle a_1, \dots, a_l \rangle$ 标识：$\langle 1, 2 \rangle$ 表示根的第 1 个孩子下面的第 2 个孩子。$\hat{y}(\mathbf{a})$ 是节点上的草稿 token，$\hat{\mathbf{y}}(\mathbf{a})$ 是从根到该节点路径上的草稿 token 序列（不含根）。
 
-![动态草稿树的构建](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/a_draft_tree.tex)
+![Figure 1：动态草稿树构建示例](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/a_draft_tree.tex)
 
-> 图解：从根节点“The”出发，以 $b=2$、$\gamma=3$、$m=5$ 构建草稿树。节点中的数字是分支价值，$\langle 1,1\rangle$ 一类地址表示从根到节点的路径；实心节点会被扩展，粗边框的 5 个节点进入最终草稿，虚线节点被丢弃。
+> 图解：以根 token「The」为例，设置束宽 $b=2$、深度 $\gamma=3$、草稿节点数 $m=5$。框内数字是草稿模型给出的分支概率（节点价值），灰色标注是 Gorn 地址。第 1 层保留并扩展 cat（0.60）和 dog（0.30）；第 2 层中 sat（0.42）、ran（0.15）进入草稿树，两个 0.12 的 is 被丢弃（虚线框）；第 2 层只有价值最高的两个节点继续扩展，因此产生 on（0.21）、down（0.13）、away（0.09）、home（0.03）四个第 3 层候选。最终粗绿边框围出的 5 个节点 cat、dog、sat、ran、on 组成草稿树，对应路径包括 $\langle 1, 1, 1 \rangle$ 和 $\langle 2, 1 \rangle$。
 
-目标模型通过 tree attention mask 一次验证整棵树：每个草稿 token 只能关注原前缀和自己的祖先。验证从根开始，按草稿概率从高到低测试子节点；拒绝某个确定性的子节点后，将当前目标分布中对应项置零并重新归一化，再测试下一个子节点。接受子节点就沿该分支继续，所有子节点都被拒绝或到达叶子时，从当前修正分布采样 bonus token。EAGLE-3 也沿用这种树构建与验证方式。
+验证草稿树时，目标模型通过树注意力掩码（tree attention mask）做一次前向：每个草稿 token 只关注前缀和它在树上的祖先，从而并行算出所有节点的精确目标分布。随后用 SpecInfer 的多轮投机采样从根开始验证：在某个节点处，当前目标分布初始为 $p^{(1)}$，按草稿概率从高到低检查各个孩子；因为孩子是由前缀确定性给出的，提议分布可看作点质量 $\boldsymbol{\delta}_{\hat{y}}$，接受后进入该孩子继续验证，拒绝后把该 token 在当前目标分布中的概率置零并重新归一化，再检查下一个孩子。若所有孩子都被拒绝或当前节点是叶子，就从当前目标分布采样 bonus token。这套流程同样严格保持目标分布不变。当 $b=1$ 时，草稿树退化为草稿链。
 
-当 $b=1$ 时，草稿树退化为草稿链。JIT 改变的只是草稿模型，因此可以复用这套树生成和精确验证机制。
+### 现有草稿路线的三个痛点
 
-## 现有路线的缺口：离线训练、跨回答适应与精确复制
+把相关工作放在一起看，JIT 要补的缺口就很清楚了：
 
-已有草稿模型大致走了三条路线，各自留下了 JIT 想补上的空位。
+- **离线训练的草稿模型**：包括小型语言模型草稿器、Medusa 这类额外预测头、EAGLE / EAGLE-2 / EAGLE-3 / HASS 这类特征预测模型，以及 PARD 等并行多 token 草稿模型。它们都要针对特定目标模型在固定语料上离线训练，发布后还要另花算力训练；训练语料与真实推理回答在领域、长度上往往不一致，而且训练完成后参数固定，无法适应当前回答的主题和词汇。Online Speculative Decoding（OSD）虽然在部署后持续蒸馏，但它是在用户请求之间对历史 query 做梯度步，适应的是请求分布，而不是在一条回答内部逐验证步调整。
+- **免训练的上下文复制方法**：PLD、Lookahead、Token Recycling、SAM-D 从提示词或已生成文本里复制 $n$-gram，REST 从语料库检索片段。它们不需要预训练，但只能提出与历史上下文完全匹配的片段，收益集中在重复性强的文本上，其中不少方法还只支持贪心解码；在 Spec-Bench 这类评测里增益有限。
+- **小目标模型的特殊困难**：目标模型本身很小时，跑草稿模型、维护草稿树的额外开销可能把投机解码省下来的时间吃回去，已有实证研究指出这是投机解码最难生效的场景之一。
 
-- **离线训练的草稿模型。** 可以是更小的语言模型、挂在目标模型上的额外预测头、预测目标模型特征的 EAGLE 系列，也可以是并行预测多个 token 的模型。它们需要针对目标模型或模型族，在固定语料上预先训练；部署后参数固定，无法直接适应正在生成的回答。
-- **部署后的自适应模型。** Online Speculative Decoding 会在服务系统收到查询后继续蒸馏草稿模型，但它利用历史查询做梯度更新，适应发生在不同回答之间。JIT 则在同一个回答内部、每次验证之后更新，而且更新的是闭式解。
-- **从上下文取草稿的免训练方法。** PLD、Lookahead、Token Recycling、SAM-D 等从 prompt 或已生成文本复制 $n$-gram，REST 则从语料库检索。这些方法无需训练，但依赖精确重复，收益主要集中在重复上下文较多的文本，其中一些还只支持 greedy decoding。
+这篇文章的关键观察是：**投机解码的每一次验证，本身就在免费生产草稿模型的训练数据**。为了验证草稿，目标模型本来就要算出所有草稿位置的精确隐藏特征和下一 token 分布，这些结果直接丢掉太可惜。作者假设：预测一条回答的后续，用这条回答自身的数据比用别的回答更好。剩下的工程问题只有两个——在线更新必须足够便宜，且不能破坏投机采样的精确性。
 
-JIT 同样从上下文学习，却不是寻找一模一样的片段。它用核函数衡量上下文相似度，从相似位置泛化出下一位置的特征，所以也能用于采样。这个设计的聪明之处在于：目标模型为了验证草稿，本来就要计算每个树节点的真实隐藏状态；JIT 把这些“已经付费”的中间结果变成了在线训练标签，不需要额外的目标模型前向计算。
+## 核心方法：在目标模型的特征空间里做在线回归
 
-## JIT 的核心：预测隐藏特征，而不是直接预测 token
+### 预测隐藏特征，而不是直接预测 token
 
-论文假设目标模型可以写成：
-
-$$
-p(y\mid\mathbf{x})\propto\exp f_{\mathrm{head}}\left(\mathbf{f}_{\mathrm{dec.}}(\mathbf{x}),y\right)
-$$
-
-其中，$\mathbf{f}_{\mathrm{dec.}}(\mathbf{x})\in\mathbb{R}^{h}$ 是 Transformer decoder 最后一层、最后一个位置的隐藏特征，$h$ 是隐藏维度；$f_{\mathrm{head}}$ 是目标模型原有的输出打分头；$\mathbf{f}_{\mathrm{emb}}(y)$ 表示 token $y$ 的 embedding。
-
-与 EAGLE 类似，JIT 的草稿器 $\mathbf{f}_{\mathrm{draft}}$ 不直接回归词表分布，而是根据“上一位置特征 + 当前实际 token”预测下一位置特征。随后复用目标模型的 $f_{\mathrm{head}}$，把预测特征变成草稿分布。
-
-![目标模型与 JIT 草稿器的特征递推](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/f_target_model.tex)
-
-> 图解：左侧 decoder 从历史 token 提取特征，再由原输出头产生目标分布并采样 $x_n$。右侧草稿器同时接收该历史特征和实际采样到的 $x_n$，预测草稿树根节点的特征；原输出头把它转换为草稿分布。之后把预测特征与新草稿 token 继续喂回草稿器，就能递归展开后续层。
-
-之所以必须输入实际 token，是因为上一位置特征只给出“下一 token 的分布”，并不记录究竟采样到了哪个 token。对前缀 $\mathbf{x}\in V^n$，根节点的预测特征为：
+假设目标模型可以写成下面这种标准 Transformer 形式（embedding 表、decoder 特征提取、打分头三段式）：
 
 $$
-\widetilde{\mathbf{h}}(\mathbf{x},\epsilon)=\mathbf{f}_{\mathrm{draft}}\left(\mathbf{f}_{\mathrm{dec.}}(\mathbf{x}_{<n}),x_n\right)
+p(y \mid \mathbf{x}) \propto \exp f_{\text{head}}(\mathbf{f}_{\text{dec.}}(\mathbf{x}), y)
 $$
 
-若节点地址为 $\mathbf{a}$，它的第 $i$ 个子节点草稿 token 为 $\widehat{y}(\mathbf{a}\mathbin{.}i)$，则后续节点递归为：
+其中 $\mathbf{f}_{\text{dec.}} : V^{*} \to \mathbb{R}^{h}$ 把前缀映射为最后一个位置的最后一层隐藏表示（下文称 feature），维度为 $h$；$f_{\text{head}} : \mathbb{R}^{h} \times V \to \mathbb{R}$ 是打分头（通常是语言模型头），$\mathbf{f}_{\text{emb}} : V \to \mathbb{R}^{h}$ 是 token embedding 表。只要目标模型符合这个结构，JIT 就能直接套用，不需要为目标模型额外训练任何参数。
+
+和 EAGLE 一样，JIT 预测的是下一步的特征 $\mathbf{f}_{\text{dec.}}$，再借用目标模型自己的 $f_{\text{head}}$ 把特征转成词表上的草稿分布。为什么不直接预测 token？因为隐藏特征里已经编码了丰富的上下文几何信息，复用目标模型现成的打分头也省去了额外学一个分类器的成本。
+
+草稿模型记为 $\mathbf{f}_{\text{draft}} : \mathbb{R}^{h} \times V \to \mathbb{R}^{h}$，输入是当前特征和刚确定的 token。为什么输入里必须带上 token？因为当前位置的隐藏特征表达的是「下一个 token 的概率分布」，而实际采样（或验证接受）下来的是哪一个具体 token，两者并不等价。把具体 token 喂回去，模型才知道这一条分支真正走了哪条路。
+
+在上下文 $\mathbf{x} \in V^n$ 上，设最后一个 token 为 $x_n$，草稿树中地址 $\mathbf{a}$ 处的预测特征记为 $\widetilde{\mathbf{h}}(\mathbf{x}, \mathbf{a})$，递归定义如下：
 
 $$
-\widetilde{\mathbf{h}}(\mathbf{x},\mathbf{a}\mathbin{.}i)=\mathbf{f}_{\mathrm{draft}}\left(\widetilde{\mathbf{h}}(\mathbf{x},\mathbf{a}),\widehat{y}(\mathbf{a}\mathbin{.}i)\right)
-$$
-
-节点 $\mathbf{a}$ 的草稿分布是：
-
-$$
-q(y\mid\mathbf{x};\mathbf{a})\propto\exp f_{\mathrm{head}}\left(\widetilde{\mathbf{h}}(\mathbf{x},\mathbf{a}),y\right)
-$$
-
-验证之后，目标模型会为根和每个草稿节点算出真实特征 $\mathbf{h}(\mathbf{x},\mathbf{a})$。预测特征负责提出候选，真实特征负责在线学习，两者在同一条生成回路中衔接起来。
-
-## 核岭回归：让同一个 token 随上下文产生不同变化
-
-### 从特征回归到原型加权
-
-JIT 先把隐藏特征和 token embedding 拼成 $2h$ 维输入：
-
-$$
-z(\mathbf{h},y)=
-\begin{bmatrix}
-\mathbf{h}\\
-\beta\mathbf{f}_{\mathrm{emb}}(y)
-\end{bmatrix}
-\in\mathbb{R}^{2h}
-$$
-
-$\beta>0$ 用来平衡两部分的数值尺度。给定特征映射 $\phi$，草稿回归器写作：
-
-$$
-\mathbf{f}_{\mathrm{draft}}(\mathbf{h},y)=\mathbf{W}^{\top}\phi\left(z(\mathbf{h},y)\right)
-$$
-
-若 $\phi$ 是恒等映射，这就是线性回归。但线性模型只能给所有上下文施加相同的 token 影响，无法表达“bank 出现在 river 后”和“bank 出现在 savings 后”应产生不同的特征变化。目标模型的非线性层会联合处理 token 与上下文，因此 JIT 使用非线性核。
-
-![线性模型与目标模型的上下文差异](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/e_kernel.tex)
-
-> 图解：同样输入 token“bank”，线性回归器在 river 和 savings 两个上下文上施加相同的特征平移；目标模型的真实变化方向却依赖上下文。这个差异正是引入非线性核的动机。
-
-对 $s$ 个训练对 $(\mathbf{Z}_j,\mathbf{T}_j)$，其中 $\mathbf{Z}_j\in\mathbb{R}^{2h}$ 是输入、$\mathbf{T}_j\in\mathbb{R}^{h}$ 是目标特征，岭回归目标为：
-
-$$
-\min_{\mathbf{W}}\sum_{j=1}^{s}\left\|\mathbf{T}_j-\mathbf{W}^{\top}\phi(\mathbf{Z}_j)\right\|_2^2+\lambda\|\mathbf{W}\|_{\mathrm{F}}^2
-$$
-
-直接求 $\mathbf{W}$ 需要处理特征映射的维度。转到对偶形式后，预测可以写成训练原型与当前输入相似度的加权和：
-
-$$
-\mathbf{f}_{\mathrm{draft}}(\mathbf{h},y)=\sum_{j=1}^{s}\mathbf{C}_j\kappa\left(\mathbf{Z}_j,z(\mathbf{h},y)\right)
-$$
-
-其中 $\kappa(\mathbf{z},\mathbf{z}')=\phi(\mathbf{z})^{\top}\phi(\mathbf{z}')$。最优系数和辅助矩阵为：
-
-$$
-\mathbf{C}=\mathbf{P}\mathbf{T}\in\mathbb{R}^{s\times h}
+\widetilde{\mathbf{h}}(\mathbf{x}, \epsilon) \triangleq \mathbf{f}_{\text{draft}}\big(\mathbf{f}_{\text{dec.}}(\mathbf{x}_{<n}), x_n\big)
 $$
 
 $$
-\mathbf{P}=(\mathbf{D}+\lambda\mathbf{I})^{-1}\in\mathbb{R}^{s\times s}
+\widetilde{\mathbf{h}}(\mathbf{x}, \mathbf{a} \oplus i) \triangleq \mathbf{f}_{\text{draft}}\big(\widetilde{\mathbf{h}}(\mathbf{x}, \mathbf{a}), \hat{y}(\mathbf{a} \oplus i)\big)
 $$
 
-$\mathbf{D}$ 是训练数据的核矩阵，$D_{jj'}=\kappa(\mathbf{Z}_j,\mathbf{Z}_{j'})$。由于 $\lambda>0$，$\mathbf{D}+\lambda\mathbf{I}$ 正定，可以通过 Cholesky 分解求解。
-
-JIT 实际使用线性核与高斯核之和：
+这里 $\epsilon$ 表示空地址（树根）。根节点的输入是目标模型在前缀末尾算出的真实特征 $\mathbf{f}_{\text{dec.}}(\mathbf{x}_{<n})$ 和已采样 token $x_n$；更深层节点则把父节点的预测特征和该分支的草稿 token 继续喂给 $\mathbf{f}_{\text{draft}}$。每个节点的草稿分布为：
 
 $$
-\kappa(\mathbf{z},\mathbf{z}')=\mathbf{z}^{\top}\mathbf{z}'+\alpha\exp\left(-\frac{\|\mathbf{z}-\mathbf{z}'\|_2^2}{2\sigma^2}\right)
+q(y \mid \mathbf{x}; \mathbf{a}) \propto \exp f_{\text{head}}\big(\widetilde{\mathbf{h}}(\mathbf{x}, \mathbf{a}), y\big)
 $$
 
-线性项保留全局趋势，高斯项根据局部相似度调整预测；$\alpha$ 控制高斯部分的幅度，$\sigma$ 控制相似度随距离衰减的带宽。
+预测完特征后，仍然用背景部分介绍的动态草稿树算法（束搜索加 Top-$m$ 裁剪）生成草稿树。验证之后，目标模型给出每个草稿位置的真实特征 $\mathbf{h}(\mathbf{x}, \mathbf{a}) = \mathbf{f}_{\text{dec.}}(\mathbf{x} \oplus \hat{\mathbf{y}}(\mathbf{a}))$。
 
-## 在线学习的数据：接受路径和拒绝分支都是真标签
+![Figure 2：目标模型结构与 JIT 草稿器的关系](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/f_target_model.tex)
 
-每轮验证之后，JIT 都要用新样本重新拟合 $\mathbf{P}$ 和 $\mathbf{C}$。训练对统一表示为：
+> 图解：左侧蓝色模块是目标模型，token 序列 $x_1, x_2, \dots, x_{n-1}$ 经过 $\mathbf{f}_{\text{dec.}}$ 得到最后一个位置的隐藏特征，再由打分头 $f_{\text{head}}$ 给出分布并采样出 $x_n \sim p(\cdot \mid \mathbf{x}_{<n})$。右侧橙色模块是 JIT 的 $\mathbf{f}_{\text{draft}}$：它接收目标模型的隐藏特征和采样出的 token $x_n$，预测下一个位置的隐藏特征，再交给同一个 $f_{\text{head}}$ 得到树根处的草稿分布 $q(\cdot \mid \mathbf{x}; \epsilon)$。灰色方框表示对 $i \in [b]$ 条分支重复这一过程：把预测特征 $\widetilde{\mathbf{h}}$ 和草稿 token $\hat{y}(\langle i \rangle)$ 继续送入下一个 $\mathbf{f}_{\text{draft}}$，得到子节点的草稿分布 $q(\cdot \mid \mathbf{x}; \langle i \rangle)$。整套草稿生成只需要回归器做轻量计算，不需要额外的大模型前向。
 
-$$
-\left(z(\mathbf{h}_{\mathrm{parent}},\mathrm{token}),\mathbf{h}_{\mathrm{token}}\right)\in\mathbb{R}^{2h}\times\mathbb{R}^{h}
-$$
+### 为什么是「线性 + 高斯」的核岭回归
 
-它表达的是：从父位置特征出发，接上某个 token 后，目标模型实际会得到什么特征。样本分两类。
-
-- **Accepted pairs（接受对）**：位于当前真实生成前缀上。对位置 $j\geq2$，输入是 $\mathbf{f}_{\mathrm{dec.}}(\mathbf{x}_{<j})$ 与 $x_j$，输出是 $\mathbf{f}_{\mathrm{dec.}}(\mathbf{x}_{<j+1})$。长度为 $n$ 的 prompt 初始提供 $n-1$ 个接受对。
-- **Rejected pairs（拒绝对）**：位于已验证、但未进入最终序列的树分支上。它们虽然不是最终文本的一部分，但节点特征由目标模型真实算出，依然是精确的局部转移样本。
-
-一次验证有 $m$ 个草稿节点，并接受 $k$ 个草稿 token，就会得到 $m+1$ 个新训练对：根和接受路径贡献 $k+1$ 个接受对，其余节点贡献 $m-k$ 个拒绝对。
-
-![验证树产生的接受对与拒绝对](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/d_pairs.tex)
-
-> 图解：示例验证 $m=5$ 个草稿节点，接受 a、d 两个节点，即 $k=2$。绿色实线所在的根与接受路径产生 $k+1=3$ 个接受对，红色虚线分支产生 $m-k=3$ 个拒绝对；每条边都对应一个“父特征与 token → 子特征”的真实训练对。
-
-拒绝对数量多、又不需要额外前向计算，是 JIT 缓解冷启动的关键。它们让回归器在回答还很短时，就能看到当前位置附近的多个真实备选转移，而不必等待接受路径慢慢变长。
-
-## 精确在线更新：加入新对，同时遗忘旧对
-
-如果每轮都从头构造并分解 $\mathbf{D}+\lambda\mathbf{I}$，在线学习的成本会随样本数增长。JIT 借鉴核递归最小二乘及其滑动窗口版本，只更新上一轮的 $\mathbf{P}$ 和 $\mathbf{C}$。
-
-设当前共有 $s$ 个样本，新加入 $k_{\mathrm{new}}=m+1$ 个样本，并遗忘 $r$ 个超出预算的旧样本。当前输入、目标分别堆叠为 $\mathbf{Z}$、$\mathbf{T}$，新样本为 $\mathbf{Z}_{\mathrm{new}}$、$\mathbf{T}_{\mathrm{new}}$。先计算当前与新输入之间、以及新输入彼此之间的核矩阵：
+设 $\mathbf{h} \in \mathbb{R}^h$ 是隐藏特征，$y \in V$ 是 token，输入向量定义为二者的拼接（embedding 乘以缩放系数 $\beta > 0$）：
 
 $$
-D_{\times,ji}=\kappa(\mathbf{Z}_j,\mathbf{Z}_{\mathrm{new},i})
+z(\mathbf{h}, y) = \begin{bmatrix} \mathbf{h} \\ \beta \mathbf{f}_{\text{emb}}(y) \end{bmatrix} \in \mathbb{R}^{2h}
 $$
 
+给定特征映射 $\phi$，回归模型写作 $\mathbf{f}_{\text{draft}}(\mathbf{h}, y) = \mathbf{W}^{\top} \phi(z(\mathbf{h}, y))$。如果 $\phi$ 是恒等映射，就是普通线性回归。线性回归的致命弱点是：token 对特征的影响是一个固定的平移向量，不随上下文变化。但目标模型的隐藏状态是 token 和上下文一起过非线性层算出来的——「bank」接在「river」后面和接在「savings」后面，特征移动的方向显然不同。因此 JIT 必须使用非线性特征映射。
+
+训练目标是最标准的 $\ell_2$ 正则最小二乘（ridge regression）：
+
 $$
-D_{\mathrm{new},ii'}=\kappa(\mathbf{Z}_{\mathrm{new},i},\mathbf{Z}_{\mathrm{new},i'})
+\min_{\mathbf{W}} \sum_{j=1}^{s} \|\mathbf{T}_j - \mathbf{W}^{\top} \phi(\mathbf{Z}_j)\|_2^2 + \lambda \|\mathbf{W}\|_{\mathrm{F}}^2
 $$
 
-### 添加样本：只需逆一个小型 Schur 补
+其中 $\mathbf{Z}_j \in \mathbb{R}^{2h}$ 是输入，$\mathbf{T}_j \in \mathbb{R}^{h}$ 是目标特征，$\lambda > 0$ 是正则系数。作者不在原始参数空间 $\mathbf{W}$ 上求解，而是转到对偶空间，用核函数 $\kappa(\mathbf{z}, \mathbf{z}') = \phi(\mathbf{z})^{\top} \phi(\mathbf{z}')$ 把预测写成训练样本（原型）的加权和：
 
-加入新样本后，正则化核矩阵扩展为：
+$$
+\mathbf{f}_{\text{draft}}(\mathbf{h}, y) = \sum_{j=1}^{s} \mathbf{C}_j \, \kappa\big(\mathbf{Z}_j, z(\mathbf{h}, y)\big)
+$$
+
+对偶系数矩阵 $\mathbf{C} \in \mathbb{R}^{s \times h}$ 和核矩阵逆 $\mathbf{P} \in \mathbb{R}^{s \times s}$ 的闭式解为：
+
+$$
+\mathbf{C} = \mathbf{P}\mathbf{T}, \qquad \mathbf{P} = (\mathbf{D} + \lambda \mathbf{I})^{-1}
+$$
+
+其中 $\mathbf{D}_{j j'} = \kappa(\mathbf{Z}_j, \mathbf{Z}_{j'})$ 是训练输入两两之间的核矩阵，因为 $\mathbf{D} + \lambda \mathbf{I}$ 正定，离线初始化时可以用 Cholesky 分解稳定求逆。预测只需要 $\mathbf{C}$ 和当前输入与原型之间的核相似度，连 $\phi$ 本身都不用显式算出来。
+
+具体使用的核函数是线性核与高斯核（RBF）之和：
+
+$$
+\kappa(\mathbf{z}, \mathbf{z}') = \mathbf{z}^{\top} \mathbf{z}' + \alpha \exp\!\left(-\frac{\|\mathbf{z} - \mathbf{z}'\|_2^2}{2\sigma^2}\right)
+$$
+
+线性部分保留全局的线性对应关系，高斯部分负责「上下文越像，token 的作用越相似」的局部非线性建模。$\alpha > 0$ 是幅度，$\sigma > 0$ 是带宽。
+
+![Figure 3：线性回归与核回归对 token 作用的不同刻画](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/e_kernel.tex)
+
+> 图解：左图示意线性回归的局限——无论前文是 river 还是 savings，加入 token bank 后特征都沿同一个灰色箭头平移相同向量。右图是目标模型的真实行为——在 river 语境下特征往一个方向移动（蓝色箭头向右下），在 savings 语境下往另一个方向移动（蓝色箭头向右上）。高斯核让回归权重随上下文相似度变化，从而能学到这种依赖上下文的非线性偏移。
+
+## 在线优化闭环：训练对、精确低秩更新与双队列预算
+
+有了回归器形式，接下来要回答三个工程问题：训练数据从哪来、每一步怎么不重算大矩阵、样本无限增长时怎么控制显存和耗时。
+
+### 两类训练对：接受的和拒绝的都是真监督
+
+每个训练对把「父位置特征 + 子 token」映射到「子位置的真实目标特征」，形式为：
+
+$$
+\big(z(\mathbf{h}_{\text{parent}}, \text{token}),\ \mathbf{h}_{\text{token}}\big) \in \mathbb{R}^{2h} \times \mathbb{R}^{h}
+$$
+
+JIT 区分两类样本，但两类样本的目标特征都是目标模型精确算出来的：
+
+- **Accepted pairs（接受样本）**：落在真实生成前缀上的转移。对当前前缀 $\mathbf{x}$，每个已知特征的位置 $j \ge 2$ 给出 $\big(z(\mathbf{f}_{\text{dec.}}(\mathbf{x}_{<j}), x_j), \mathbf{f}_{\text{dec.}}(\mathbf{x}_{<j+1})\big)$。长度为 $n$ 的提示词在开局直接提供 $n - 1$ 个接受样本。
+- **Rejected pairs（拒绝样本）**：草稿树上未被接受的边同样提供样本。一次验证会算出树根和全部 $m$ 个草稿节点的目标特征，因此树上任意一条从父节点到草稿 token 的边，其输入为父位置特征与草稿 token 的组合，输出为该节点的真实目标特征 $\mathbf{h}(\mathbf{x}, \mathbf{a})$。注意，被拒绝节点虽然不是最终序列的一部分，但目标模型是在它所在路径上下文下并行评估的，所以它对应的 $(\text{父特征}, \text{草稿 token}) \to \text{该位置真实特征}$ 依然是目标模型的一条真实转移。
+
+如果一次验证接受了 $k$ 个草稿 token，总共会得到 $m + 1$ 个新样本：$k + 1$ 个接受样本（含树根对应的接受位置）和 $m - k$ 个拒绝样本。树深 $\gamma = 6$、节点数 $m = 59$ 时，一次验证能白捡约 60 条监督数据，而其中大多数是拒绝样本。
+
+![Figure 4：验证后的训练样本提取](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/d_pairs.tex)
+
+> 图解：灰色节点 $x_{n-2}, x_{n-1}, x_n$ 属于已有序列（提示词与更早步骤）。本次草稿树有 $m=5$ 个节点 a、b、c、d、e，其中 a 和 d 被接受（绿色粗实线路径），k=2。每条边都产出一个样本：绿色实线边给出 $k+1=3$ 个接受样本（含前缀进入树根的边），红色虚线边给出 $m-k=3$ 个拒绝样本（如 $x_n \to b$、$a \to c$、$b \to e$）。拒绝样本的目标特征由本次验证的目标模型前向精确给出，不需要额外跑一次模型。
+
+### 闭式解的增量更新：只反演小矩阵
+
+每次验证后，回归器要加入 $k_{\text{new}} = m + 1$ 个新样本，并为了控制在预算 $\omega$ 内而遗忘 $r$ 个最老样本。如果每次都用 $\mathbf{P} = (\mathbf{D} + \lambda \mathbf{I})^{-1}$ 从头求逆，每步都要做一次 $O(s^3)$ 量级的矩阵分解。作者沿用 Kernel Recursive Least Squares（KRLS）处理新增样本、再用其滑动窗口变体处理遗忘样本，直接在上一步的 $\mathbf{P}, \mathbf{C}$ 上做低秩修正。
+
+设当前有 $s$ 个样本，输入和输出堆叠为 $\mathbf{Z} \in \mathbb{R}^{s \times 2h}$、$\mathbf{T} \in \mathbb{R}^{s \times h}$，新样本为 $\mathbf{Z}_{\text{new}} \in \mathbb{R}^{k_{\text{new}} \times 2h}$、$\mathbf{T}_{\text{new}} \in \mathbb{R}^{k_{\text{new}} \times h}$。先算两个交叉核矩阵：
+
+$$
+\mathbf{D}_{\times, j i} = \kappa(\mathbf{Z}_j, \mathbf{Z}_{\text{new}, i}), \qquad \mathbf{D}_{\text{new}, i i'} = \kappa(\mathbf{Z}_{\text{new}, i}, \mathbf{Z}_{\text{new}, i'})
+$$
+
+其中 $\mathbf{D}_{\times} \in \mathbb{R}^{s \times k_{\text{new}}}$，$\mathbf{D}_{\text{new}} \in \mathbb{R}^{k_{\text{new}} \times k_{\text{new}}}$。加入新样本后，正则化核矩阵变成分块矩阵：
 
 $$
 \begin{bmatrix}
-\mathbf{D}+\lambda\mathbf{I} & \mathbf{D}_{\times}\\
-\mathbf{D}_{\times}^{\top} & \mathbf{D}_{\mathrm{new}}+\lambda\mathbf{I}
+\mathbf{D} + \lambda \mathbf{I} & \mathbf{D}_{\times} \\
+\mathbf{D}_{\times}^{\top} & \mathbf{D}_{\text{new}} + \lambda \mathbf{I}
 \end{bmatrix}
 $$
 
-旧块已经由 $\mathbf{P}$ 求逆，真正需要新求逆的只有 $k_{\mathrm{new}}\times k_{\mathrm{new}}$ 的 Schur 补 $\mathbf{M}$。定义：
+利用分块高斯消元，左上角块的逆就是已有的 $\mathbf{P}$，唯一还需要新求逆的是右下角关于 $\mathbf{D} + \lambda \mathbf{I}$ 的 Schur 补 $\mathbf{M} \in \mathbb{R}^{k_{\text{new}} \times k_{\text{new}}}$。定义 $\mathbf{M}$、预测误差 $\mathbf{E}$ 和辅助矩阵 $\mathbf{U}$：
 
 $$
-\mathbf{M}=\mathbf{D}_{\mathrm{new}}+\lambda\mathbf{I}-\mathbf{D}_{\times}^{\top}\mathbf{P}\mathbf{D}_{\times}
-$$
-
-$$
-\mathbf{E}=\mathbf{T}_{\mathrm{new}}-\mathbf{D}_{\times}^{\top}\mathbf{C}
+\mathbf{M} = \mathbf{D}_{\text{new}} + \lambda \mathbf{I} - \mathbf{D}_{\times}^{\top} \mathbf{P} \mathbf{D}_{\times}, \qquad
+\mathbf{E} = \mathbf{T}_{\text{new}} - \mathbf{D}_{\times}^{\top} \mathbf{C}
 $$
 
 $$
-\mathbf{U}=
-\begin{bmatrix}
-\mathbf{P}\mathbf{D}_{\times}\\
--\mathbf{I}
-\end{bmatrix}
+\mathbf{U} = \begin{bmatrix} \mathbf{P}\mathbf{D}_{\times} \\ -\mathbf{I} \end{bmatrix} \in \mathbb{R}^{(s + k_{\text{new}}) \times k_{\text{new}}}
 $$
 
-其中 $\mathbf{E}$ 是旧回归器在新样本上的预测误差。令 $\bar{\mathbf{P}}$、$\bar{\mathbf{C}}$ 表示为新样本补零后的旧矩阵，则添加样本后的精确解为：
+因为原扩展矩阵正定，$\mathbf{M}$ 也正定可逆。把旧的 $\mathbf{P}, \mathbf{C}$ 用零块补齐成 $\bar{\mathbf{P}}, \bar{\mathbf{C}}$，加入新样本后的解为：
 
 $$
-\mathbf{P}'=\bar{\mathbf{P}}+\mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}
+\mathbf{P}' = \bar{\mathbf{P}} + \mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}, \qquad
+\mathbf{C}' = \bar{\mathbf{C}} - \mathbf{U}\mathbf{M}^{-1}\mathbf{E}
 $$
 
-$$
-\mathbf{C}'=\bar{\mathbf{C}}-\mathbf{U}\mathbf{M}^{-1}\mathbf{E}
-$$
+可以看到，每加入一批新样本，矩阵变化只是一个秩为 $k_{\text{new}}$ 的修正，唯一要求的逆是 $k_{\text{new}} \times k_{\text{new}}$ 的小矩阵 $\mathbf{M}$（$m=59$ 时仅为 $60 \times 60$）。
 
-两项修正的秩均为 $k_{\mathrm{new}}$。直观上说，新样本不需要推翻整个旧解，只需根据旧模型的预测误差，对旧解做一个低秩修正。
-
-### 遗忘样本：再次利用 Schur 补保持精确解
-
-把保留样本记为 k、待遗忘样本记为 r。取 $\mathbf{P}'$ 中对应遗忘样本的列组成 $\mathbf{G}$，其在遗忘行上的方阵为 $\mathbf{G}_{\mathrm{r}}$，并令 $\mathbf{H}=\mathbf{C}'_{\mathrm{r}}$。遗忘操作为：
+再看遗忘操作。设要删掉最老的 $r$ 个样本，把保留样本下标记为 $\mathrm{k}$、遗忘样本下标记为 $\mathrm{r}$。取出 $\mathbf{P}'$ 中对应遗忘样本的列块 $\mathbf{G}$ 和其右下角主子块 $\mathbf{G}_{\mathrm{r}}$（$r \times r$ 正定矩阵），以及 $\mathbf{C}'$ 对应遗忘行的块 $\mathbf{H} = \mathbf{C}'_{\mathrm{r}}$。遗忘后的更新为：
 
 $$
-\mathbf{P}\leftarrow\mathbf{P}'-\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}
+\mathbf{P} \leftarrow \mathbf{P}' - \mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}, \qquad
+\mathbf{C} \leftarrow \mathbf{C}' - \mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{H}
 $$
 
-$$
-\mathbf{C}\leftarrow\mathbf{C}'-\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{H}
-$$
+更新后在保留样本对应的行列上，恰好是只由保留样本拟合出的精确解；在遗忘样本对应的行列上，结果严格等于零，随后直接把这些全零的行列删掉、把新输入追加进 $\mathbf{Z}$ 即可。
 
-不必显式构造完整的 $\mathbf{P}'$ 和 $\mathbf{C}'$。由添加步骤的各项可直接得到：
+更妙的是，计算 $\mathbf{G}$ 和 $\mathbf{H}$ 根本不需要真的先把 $\mathbf{P}'$ 和 $\mathbf{C}'$ 完整物化出来，可以直接复用加样本那一步的 $\mathbf{U}, \mathbf{M}^{-1}, \mathbf{E}$：
 
 $$
-\mathbf{G}=\bar{\mathbf{P}}_{\mathrm{r}}^{\top}+\mathbf{U}\mathbf{M}^{-1}\mathbf{U}_{\mathrm{r}}^{\top}
+\mathbf{G} = \bar{\mathbf{P}}_{\mathrm{r}}^{\top} + \mathbf{U}\mathbf{M}^{-1}\mathbf{U}_{\mathrm{r}}^{\top}, \qquad
+\mathbf{H} = \bar{\mathbf{C}}_{\mathrm{r}} - \mathbf{U}_{\mathrm{r}}\mathbf{M}^{-1}\mathbf{E}
+$$
+
+把两式代回去，「加新 + 忘旧」合并成一次更新：
+
+$$
+\mathbf{P} \leftarrow \bar{\mathbf{P}} + \mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top} - \mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}
 $$
 
 $$
-\mathbf{H}=\bar{\mathbf{C}}_{\mathrm{r}}-\mathbf{U}_{\mathrm{r}}\mathbf{M}^{-1}\mathbf{E}
+\mathbf{C} \leftarrow \bar{\mathbf{C}} - \mathbf{U}\mathbf{M}^{-1}\mathbf{E} - \mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{H}
 $$
 
-把添加与遗忘合成一次更新：
+这是一次秩为 $k_{\text{new}} + r$ 的修正。每步只需读写 $\mathbf{P}$ 和 $\mathbf{C}$ 各一次，求逆对象只有 $k_{\text{new}} \times k_{\text{new}}$ 的 $\mathbf{M}$ 和 $r \times r$ 的 $\mathbf{G}_{\mathrm{r}}$。这个设计聪明的地方在于：更新成本只跟树的大小 $m$ 和预算内的删除量 $r$ 有关，而不会因为回答生成到几千上万 token 就不断膨胀。
+
+![Figure 5：P 矩阵的加新与遗忘低秩修正](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/g_update.tex)
+
+> 图解：左侧灰色方阵是补零后的 $\bar{\mathbf{P}}$，上方红色条带是 $r$ 个待遗忘样本对应的行列，下方浅色窄条是 $k_{\text{new}}$ 个新样本扩展出的行列位置。中间橙色项 $\mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}$ 是秩为 $k_{\text{new}}$ 的修正，把新样本加进解里；右侧红色项 $-\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}$ 是秩为 $r$ 的修正，消除遗忘样本的影响。最右得到新的 $\mathbf{P}$：保留和新样本行列构成精确解，遗忘样本对应的行列变为全零（图中标 $\mathbf{0}$），随后被裁掉。
+
+附录给出的推导保证了这不是近似更新，而是严格的精确闭式更新。核心依据有两点：
+
+1. **核技巧与表示定理**：设 $\boldsymbol{\Phi} \in \mathbb{R}^{s \times d_\phi}$ 堆叠特征映射行向量，则 $\mathbf{D} = \boldsymbol{\Phi}\boldsymbol{\Phi}^{\top}$。岭回归原始解 $\mathbf{W} = (\boldsymbol{\Phi}^{\top}\boldsymbol{\Phi} + \lambda\mathbf{I})^{-1}\boldsymbol{\Phi}^{\top}\mathbf{T}$ 通过交换矩阵乘法顺序可改写为 $\mathbf{W} = \boldsymbol{\Phi}^{\top}(\mathbf{D} + \lambda\mathbf{I})^{-1}\mathbf{T} = \boldsymbol{\Phi}^{\top}\mathbf{P}\mathbf{T} = \boldsymbol{\Phi}^{\top}\mathbf{C}$，于是预测 $\mathbf{W}^{\top}\phi(\mathbf{z}) = \mathbf{C}^{\top}\mathbf{D}_{\times}(\mathbf{z})$。由表示定理（representer theorem），即便 $\phi$ 映射到无穷维空间，该对偶形式依然成立。
+2. **加样本用 Schur 补、删样本用主子块消元**：加样本时直接验证 $\mathbf{K}'(\bar{\mathbf{P}} + \mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}) = \mathbf{I}$ 即可，其中 $\mathbf{K}'$ 是扩展后的正则化核矩阵，交叉项会被 $\mathbf{M}$ 的定义精确抵消。删样本时把 $\mathbf{P}$ 按保留块 $\mathrm{k}$ 和遗忘块 $\mathrm{r}$ 分块，由 $\mathbf{K}\mathbf{P} = \mathbf{I}$ 的 $(\mathrm{k}, \mathrm{r})$ 块关系 $\mathbf{K}_{\mathrm{k}\mathrm{r}} = -\mathbf{K}_{\mathrm{k}\mathrm{k}}\mathbf{P}_{\mathrm{k}\mathrm{r}}\mathbf{P}_{\mathrm{r}\mathrm{r}}^{-1}$ 代入 $(\mathrm{k}, \mathrm{k})$ 块，可得 $\mathbf{K}_{\mathrm{k}\mathrm{k}}(\mathbf{P}_{\mathrm{k}\mathrm{k}} - \mathbf{P}_{\mathrm{k}\mathrm{r}}\mathbf{P}_{\mathrm{r}\mathrm{r}}^{-1}\mathbf{P}_{\mathrm{r}\mathrm{k}}) = \mathbf{I}$。而 $\mathbf{P} - \mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}$ 的保留主子块正好就是这个 Schur 补。先加后忘依次复合，就严格得到保留样本与新样本集合上的闭式解 $\mathbf{P} = \mathbf{K}^{-1}$、$\mathbf{C} = \mathbf{K}^{-1}\mathbf{T}$。
+
+投机采样的精确性也完全不受影响：回归器只在两次投机步之间更新，某一步的草稿分布在开始验证前已经固定。只要草稿分布 $q$ 在验证期间不变，接受-拒绝规则和 bonus token 分布就保证最终 token 服从目标分布 $p$，与 $q$ 怎么训练、训练得好不好无关。
+
+### 双 FIFO 队列：给接受样本留出长程记忆
+
+回归器最多保留 $\omega$ 个样本（固定预算思想来自 Forgetron 和 Fixed-Budget Kernel Recursive Least Squares）。预算满了之后，每加一批就得删同样数量的一批，删谁非常关键：
+
+- 接受样本每一步大约只增加 1 个（沿最终前缀一个位置一个样本），它们代表已经确定的长程上下文，价值是长程的。
+- 拒绝样本每一步要增加 $m - k$ 个，数量远多于接受样本（正文消融估算约为 10 倍），它们主要刻画当前位置附近有哪些替代分支，价值偏局部。
+
+如果两类样本共用一个先进先出队列，海量拒绝样本会迅速把接受样本挤出去，模型只能记住最近几百个位置里被接受的那条路。因此 JIT 为两类样本各设一个先进先出（FIFO）队列，配额为：
 
 $$
-\mathbf{P}\leftarrow\bar{\mathbf{P}}+\mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}-\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}
+s_{\text{accepted}} \le \frac{\omega}{2}, \qquad s_{\text{rejected}} \le \omega - s_{\text{accepted}}
 $$
 
-$$
-\mathbf{C}\leftarrow\bar{\mathbf{C}}-\mathbf{U}\mathbf{M}^{-1}\mathbf{E}-\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{H}
-$$
+这样接受队列始终覆盖最近约 $\omega / 2$ 个真实生成位置，拒绝样本用完剩余空间。如果提示词产生的接受样本超过 $\omega / 2$，只用最后 $\omega / 2$ 个来初始化拟合。更新过程中样本数最多暂时达到 $\omega + k_{\text{new}}$，步间严格不超过 $\omega$，内存和单步开销都不会随回答长度继续增长。
 
-更新后，遗忘样本对应的行列变为零并被删除，新输入追加到 $\mathbf{Z}$。整个修正的秩为 $k_{\mathrm{new}}+r$，每步只读写一次 $\mathbf{P}$ 和 $\mathbf{C}$。
+### 超参数与数值精度细节
 
-![矩阵 P 的在线低秩更新](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/g_update.tex)
+论文所有实验统一使用 $\lambda = 100$、预算 $\omega = 2h$（这两个值只在 Qwen3-0.6B 和少量提示词上小规模扫过一次，之后对所有模型固定不变）。其余三个尺度参数 $\beta, \sigma, \alpha$ 在每次生成开始时根据提示词算一次，之后保持固定。
 
-> 图解：左侧 $\bar{\mathbf{P}}$ 为新样本补零；中间橙色项 $\mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}$ 以秩 $k_{\mathrm{new}}$ 加入新样本；红色项 $\mathbf{G}\mathbf{G}_{\mathrm{r}}^{-1}\mathbf{G}^{\top}$ 以秩 $r$ 移除旧样本。最终结果只保留“未遗忘样本 + 新样本”对应的有效矩阵块，遗忘行列归零后删除。
-
-### 为什么这个更新仍然是精确岭回归解
-
-附录的证明可以压缩为两步。令 $\mathbf{K}=\mathbf{D}+\lambda\mathbf{I}$，则解为 $\mathbf{P}=\mathbf{K}^{-1}$、$\mathbf{C}=\mathbf{K}^{-1}\mathbf{T}$。添加样本时，$\mathbf{M}$ 是扩展矩阵中 $\mathbf{K}$ 的 Schur 补，并且正定；由 $\mathbf{K}\mathbf{P}=\mathbf{I}$ 可验证：
+- **Token 缩放 $\beta$**：目标模型的 embedding 数值量级远小于隐藏特征量级，不缩放的话，岭正则会把 token 输入对应的权重压没，回归器直接忽略 token。因此令缩放后的平均平方范数与特征的平均平方范数对齐：
 
 $$
-\mathbf{K}'\left(\bar{\mathbf{P}}+\mathbf{U}\mathbf{M}^{-1}\mathbf{U}^{\top}\right)=\mathbf{I}
+\beta^2 = \frac{\frac{1}{n}\sum_{i=1}^{n} \|\mathbf{f}_{\text{dec.}}(\mathbf{x}_{<i+1})\|_2^2}{\frac{1}{|V|}\sum_{y \in V} \|\mathbf{f}_{\text{emb}}(y)\|_2^2}
 $$
 
-同时，$\mathbf{U}^{\top}\mathbf{T}'=-\mathbf{E}$，所以 $\mathbf{C}'=\mathbf{K}'^{-1}\mathbf{T}'$。这证明添加项就是扩展核矩阵的精确逆和精确系数。
+- **带宽 $\sigma$ 与幅度 $\alpha$**：设提示词提供 $n-1$ 个输入样本 $\mathbf{Z}_j$，均值为 $\bar{\mathbf{z}}$，令 $\sigma^2 = \frac{1}{n-1}\sum_{j=1}^{n-1}\|\mathbf{Z}_j - \bar{\mathbf{z}}\|_2^2$，$\alpha = \frac{1}{n-1}\sum_{j=1}^{n-1}\|\mathbf{Z}_j\|_2^2$。这两个值在生成过程中锁定不变，因为它们一旦改变，核矩阵 $\mathbf{D}$ 的每个元素都会变，$\mathbf{P}$ 就得从头重算。
 
-遗忘样本时，$\mathbf{G}_{\mathrm{r}}$ 是 $\mathbf{P}'$ 的主子块，也正定。由分块恒等式 $\mathbf{K}'\mathbf{P}'=\mathbf{I}$，保留块满足：
+最后一个容易踩坑的实现细节是 **必须用 float64 计算回归器更新**。核矩阵的特征值衰减很快，矩阵求逆在数值上条件较差；如果用 float32，舍入误差会在一两千个样本后破坏 $\mathbf{M}$ 的正定性，导致更新公式失效。代价是 float64 的 $\mathbf{P}$ 是 $\omega \times \omega$ 矩阵，在 $\omega = 2h$ 时显存占用随隐藏维度 $h$ 的平方增长，这一点作者在局限部分也明确承认了。
 
-$$
-\mathbf{K}_{\mathrm{kk}}\left(\mathbf{P}'_{\mathrm{kk}}-\mathbf{P}'_{\mathrm{kr}}\mathbf{P}'_{\mathrm{rr}}^{-1}\mathbf{P}'_{\mathrm{rk}}\right)=\mathbf{I}
-$$
+## 实验设计：7 个目标模型、10 个数据集与统一实现
 
-括号内正是遗忘更新后的保留块，因此它等于 $\mathbf{K}_{\mathrm{kk}}^{-1}$；系数保留块也等于 $\mathbf{K}_{\mathrm{kk}}^{-1}\mathbf{T}_{\mathrm{k}}$。所以合成更新得到的是“保留样本与新样本”上的精确解，而非近似梯度步。
+实验在 **采样（sampling）** 设定下进行，而不是只看贪心解码，所有参与对比的方法在采样下都保持精确分布。数据集分两组：
 
-回归器只在两次投机步骤之间更新。同一步内，草稿分布在验证前已经固定，更新不会影响该步的接受规则，因此最终文本仍严格服从目标模型分布。
+- **短文本组**：Spec-Bench 的 6 个任务（每个 80 条提示词）——多轮对话 MT-Bench、翻译 WMT14、摘要 CNN/DM、问答 NQ、数学推理 GSM8K、检索增强生成 RAG（NQ 问题配 DPR 检索段落）；再加代码生成 HumanEval 的 164 条提示词。MT-Bench 的两轮作为两条独立提示词处理，每轮重新拟合回归器。这一组生成到 1024 token 停止（沿用 Spec-Bench 设定）。
+- **长推理组**：竞赛数学与编程推理——从 MATH-500 均匀抽 80 题、AIME 2024 与 2025 共 60 题、LiveCodeBench（2025 年 1–4 月比赛）175 题。生成直到出现结束符或达到 16,384 个新 token。
 
-## 双队列预算：既记住长程回答，也保留局部分支
+目标模型共 7 个，全部为推理模型，在所有数据集上都会进行思考（thinking）：
 
-无限制积累样本会让内存和更新成本随回答变长而增长。JIT 最多保存 $\omega$ 个训练对，并给两类样本分配不同的先进先出队列：
+- 有公开训练草稿模型的 3 个：Qwen3-8B（第三方 EAGLE 和 EAGLE-3 checkpoint）、Qwen3-32B（第三方 EAGLE-3 checkpoint）、DeepSeek-R1-Distill-Llama-8B（官方 EAGLE-3 checkpoint）。
+- 没有公开草稿模型的 3 个：SmolLM3-3B、Phi-4-reasoning-plus（14B）、DeepSeek-R1-Distill-Llama-70B。
+- 小模型代表：Qwen3-0.6B，用来检验草稿开销会不会吞掉加速收益。
 
-$$
-s_{\mathrm{accepted}}\leq\frac{\omega}{2},\qquad s_{\mathrm{rejected}}\leq\omega-s_{\mathrm{accepted}}
-$$
+基线配置如下：EAGLE-2 和 EAGLE-3 分别在各自评测深度 $\gamma = 6$ 和 $\gamma = 8$ 下使用训练好的草稿模型；SpS（原始 Speculative Sampling）用 Qwen3-0.6B 当草稿模型，$\gamma = 6$，只用于 Qwen3 系列目标。这三者以及 JIT 都用同一套动态草稿树构建参数：$b = 10$、$m = 59$。免训练基线 PLD 复制最后 $n \le 3$ 个 token 的最早匹配片段、最多 10 个草稿 token；SAM-D 用自动机匹配当前提示词和响应的最长后缀（去掉其静态语料和辅助草稿模型），两者都是单链式复制，配合各自设定运行。JIT 测试 $\gamma \in \{4, 6, 8\}$。
 
-接受对大约随每个生成 token 到来一个，代表长程回答上下文，因此为它们保留一半预算，使接受队列覆盖最近 $\omega/2$ 个序列位置。拒绝对每轮有 $m-k$ 个，主要描述当前位置附近的局部分支，更新更快，占用其余空间。
+采样温度使用各模型官方生成配置：Phi-4-reasoning-plus 为 0.8，其余模型为 0.6，不加 top-$k$ 和 top-$p$ 截断；提示词使用各模型 chat template，不额外加系统提示词，GSM8K、MATH-500、AIME 末尾加 DeepSeek-R1 推荐的思维链指令。
 
-如果 prompt 的接受对超过配额，只保留最后 $\omega/2$ 个。每轮先把 $k_{\mathrm{new}}$ 个新对加入，再在上述单次更新中遗忘超额旧对。步内最多暂存 $\omega+k_{\mathrm{new}}$ 对，步间恢复到 $\omega$ 对，内存和每步成本不再随回答长度增长。
+实现与指标口径也值得留意，因为不同论文的「加速比」经常不可直接比较：
 
-数值精度是实际复现时的关键点：回归矩阵使用 float64。论文观察到 float32 的舍入误差会在积累约一两千个样本后破坏 $\mathbf{M}$ 的正定性，因为核矩阵特征值衰减很快，连续求逆更新容易数值失稳。
+- 所有方法共用同一份不带编译、不带 CUDA Graph 的 PyTorch 目标模型与验证实现，基线的草稿部分遵循官方实现。目标模型以 bfloat16 运行在 H100 上，batch size 为 1：14B 及以下用 1 张 GPU，Qwen3-32B 用 2 张，70B 用 4 张。
+- 墙钟时间从该轮 prefill 开始计到最后一个 token 结束。单条提示词吞吐为「新 token 数 / 墙钟时间」，某方法在某数据集上的加速比是其平均吞吐与自回归平均吞吐之比。
+- 平均接受长度 $\tau$ 统计 prefill 之后每次目标模型前向平均产出的 token 数，包含被接受的草稿 token 和 bonus token。
+- 额外在带 CUDA Graph 优化的服务引擎 **SGLang** 中验证了实用性：实现 JIT 并与 SGLang 自带 EAGLE-3 对比。此时 JIT 用预算 $\omega = h$，并在对应目标模型 EAGLE-3 checkpoint 的 32k 草稿词表上起草稿，测试 MT-Bench、HumanEval、MATH-500、AIME 四个数据集。
 
-## 实验设置：覆盖短任务、长推理和无现成草稿器的模型
+## 主实验结果：全面压制免训练基线，长文本越写越准
 
-### 数据、模型与对比方法
+先看 10 个数据集平均后的总览。在 $\gamma = 6$ 时，JIT 在 Qwen3-8B 上平均加速 **2.71×**，在 DeepSeek-R1-Distill-Llama-70B 上 **2.67×**，在 Qwen3-32B 上 **2.61×**，在 Qwen3-0.6B 上 **2.59×**，在没有公开草稿模型的 SmolLM3-3B 上 **2.52×**，在 R1-Distill-Llama-8B 上 **2.21×**，在最难提速的 Phi-4-reasoning-plus 上也有 **2.00×**。相比之下，PLD 和 SAM-D 在各模型上的平均加速大致只有 1.2×–1.5×（Phi-4-reasoning-plus 上 PLD 仅 1.20×）。
 
-实验包含 10 个数据集，分成两组：
+![Figure 6：各方法在 7 个目标模型上的平均加速比](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/j_speedup_bars.tex)
 
-- **短任务组**：Spec-Bench 的多轮对话 MT-Bench、翻译 WMT14、摘要 CNN/DM、问答 NQ、数学推理 GSM8K、基于 DPR 检索段落的 RAG，各 80 个 prompt；另有 164 个 HumanEval 代码生成 prompt。Spec-Bench 任务在 1024 token 处停止。
-- **长推理组**：MATH-500 中均匀抽取的 80 题、AIME 2024 与 2025 共 60 题，以及 2025 年 1 至 4 月竞赛的 175 个 LiveCodeBench 问题。生成遇到 EOS 才停止，最多产生 16384 个新 token。
+> 图解：横轴是 7 个目标模型（依次为 Qwen3-8B、DeepSeek-R1-Distill-Llama-8B、Qwen3-32B、Qwen3-0.6B、SmolLM3-3B、Phi-4-reasoning-plus、DeepSeek-R1-Distill-Llama-70B），纵轴是相对自回归解码的加速倍数（刻度为 $\times 1, \times 2, \times 3$），数值为 10 个数据集加速比的均值。带纹理的柱子表示使用预训练草稿模型的方法（Offline：SpS、EAGLE-2、EAGLE-3），纯色柱子表示不需要预训练草稿模型的方法（Online：PLD、SAM-D、JIT），虚线为 $\times 1$ 基准线。橙色 JIT 柱在所有模型上都远高于 PLD 和 SAM-D，在 Qwen3-8B 上达 2.71；Qwen3-8B 上官方/第三方预训练草稿 EAGLE-3 均值为 2.80，略高于 JIT，而 SpS 在 Qwen3-8B 上只有 0.87，反而比自回归还慢。
 
-MT-Bench 的两轮被作为两个 prompt 处理，每一轮都从头拟合回归器。所有目标模型都是推理模型，并在所有数据集上启用思考过程。
+下面把原论文主结果表按目标模型完整列出。每个单元格的格式为 **加速比（平均接受长度 $\tau$）**，加速比加粗表示该目标模型在该数据集上的最高值；缺失的基线用「—」表示（例如只有 Qwen3 系列能跑 Qwen3-0.6B 草稿的 SpS）。框线免训练组即 PLD、SAM-D 与 JIT。
 
-7 个目标模型为 Qwen3-0.6B、SmolLM3-3B、Qwen3-8B、DeepSeek-R1-Distill-Llama-8B、Phi-4-reasoning-plus 14B、Qwen3-32B 和 DeepSeek-R1-Distill-Llama-70B。其中只有 Qwen3-8B、Qwen3-32B 和 DeepSeek-R1-Distill-Llama-8B 有公开的 EAGLE 系列草稿检查点。
+### Qwen3-8B
 
-对比方法的配置如下：
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SpS | 0.81 (5.56) | 0.88 (5.69) | 0.79 (4.86) | 0.77 (5.40) | 0.95 (6.33) | 0.76 (5.33) | 0.90 (6.26) | 1.00 (6.47) | 0.90 (6.38) | 0.90 (6.17) |
+| EAGLE-2 | 2.09 (3.02) | 2.37 (3.19) | 2.34 (3.01) | 2.28 (3.10) | 2.39 (3.24) | 2.35 (3.37) | 2.04 (2.89) | 1.98 (2.68) | 1.35 (2.49) | 1.43 (2.39) |
+| EAGLE-3 | **2.96** (4.51) | 2.61 (3.89) | 2.67 (3.92) | **2.99** (4.49) | **3.33** (4.91) | **3.08** (4.61) | **3.11** (4.83) | 2.58 (4.27) | 2.17 (4.21) | 2.46 (4.29) |
+| PLD | 1.36 (1.49) | 1.58 (1.56) | 1.40 (1.31) | 1.46 (1.70) | 1.57 (1.69) | 1.39 (1.48) | 1.48 (1.69) | 1.47 (1.70) | 1.28 (1.77) | 1.33 (1.72) |
+| SAM-D | 1.42 (1.51) | 1.58 (1.56) | 1.42 (1.32) | 1.43 (1.43) | 1.62 (1.75) | 1.39 (1.45) | 1.54 (1.75) | 1.48 (1.76) | 1.34 (1.84) | 1.36 (1.79) |
+| JIT ($\gamma=4$) | 2.62 (3.68) | 2.95 (3.70) | **2.71** (3.27) | 2.69 (3.57) | 2.87 (4.02) | 2.48 (3.58) | 2.60 (4.06) | 2.32 (4.10) | 2.30 (4.20) | 2.51 (4.24) |
+| JIT ($\gamma=6$) | 2.62 (4.06) | **3.04** (4.06) | 2.64 (3.39) | 2.67 (4.43) | 2.95 (4.48) | 2.52 (3.83) | 2.72 (4.58) | **2.78** (4.65) | **2.49** (4.82) | **2.64** (4.82) |
+| JIT ($\gamma=8$) | 2.52 (4.10) | 2.93 (4.11) | 2.51 (3.47) | 2.58 (4.33) | 2.84 (4.63) | 2.40 (3.89) | 2.68 (4.95) | 2.67 (4.76) | 2.43 (5.02) | 2.62 (5.06) |
 
-- EAGLE-2、EAGLE-3 使用训练好的草稿模型，深度分别为 $\gamma=6$、$\gamma=8$；SpS 使用 Qwen3-0.6B 作为草稿模型，$\gamma=6$，只用于 Qwen3 目标。它们与 JIT 都采用 $b=10$、$m=59$ 的动态草稿树。
-- PLD 在最后至多 3 个 token 的最早匹配处复制草稿链，最多 10 个 token；SAM-D 用自动机寻找当前 prompt 与回答的最长后缀匹配，不使用静态语料库和辅助草稿模型。
-- JIT 测试 $\gamma\in\{4,6,8\}$。所有基线和 JIT 在采样下都保持精确。
+### DeepSeek-R1-Distill-Llama-8B
 
-主实验采用共享的 PyTorch 目标模型和验证实现，不使用编译或 CUDA graphs；目标模型以 bfloat16 在 H100 上运行，batch size 为 1。14B 及以下使用一张 GPU，Qwen3-32B 使用两张，70B 模型使用四张。Phi-4-reasoning-plus 的温度为 0.8，其余为 0.6，不做 top-$k$ 或 top-$p$ 截断。
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EAGLE-3 | **3.54** (5.52) | **2.70** (4.51) | **2.92** (4.73) | **2.80** (4.76) | **3.75** (6.44) | **2.91** (4.93) | **3.42** (5.82) | **3.78** (6.49) | **2.74** (6.03) | **2.52** (5.15) |
+| PLD | 1.50 (1.52) | 1.38 (1.41) | 1.35 (1.30) | 1.28 (1.28) | 1.47 (1.55) | 1.30 (1.31) | 1.37 (1.61) | 1.37 (1.71) | 1.09 (1.71) | 1.10 (1.66) |
+| SAM-D | 1.51 (1.54) | 1.46 (1.43) | 1.36 (1.29) | 1.38 (1.53) | 1.46 (1.56) | 1.33 (1.36) | 1.40 (1.62) | 1.33 (1.78) | 1.11 (1.78) | 1.10 (1.69) |
+| JIT ($\gamma=4$) | 2.46 (3.57) | 2.43 (3.38) | 2.26 (3.17) | 2.17 (3.15) | 2.55 (3.84) | 2.22 (3.27) | 2.32 (3.92) | 2.46 (4.04) | 1.90 (4.06) | 1.93 (4.03) |
+| JIT ($\gamma=6$) | 2.32 (4.04) | 2.22 (3.56) | 2.09 (3.31) | 2.04 (3.28) | 2.53 (4.25) | 2.08 (3.41) | 2.31 (4.46) | 2.50 (4.53) | 2.02 (4.59) | 1.99 (4.54) |
+| JIT ($\gamma=8$) | 2.33 (4.03) | 2.23 (3.67) | 2.03 (3.32) | 1.90 (3.20) | 2.45 (4.37) | 2.03 (3.97) | 2.26 (4.61) | 2.41 (4.72) | 1.98 (4.76) | 1.97 (4.73) |
 
-墙钟时间从 prefill 开始计到最后一个 token。单条 prompt 的吞吐量是新 token 数除以墙钟时间；某数据集上的加速比，是该方法平均吞吐量与普通自回归解码平均吞吐量之比。
+### Qwen3-32B
 
-### 超参数如何设置
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SpS | 1.55 (5.07) | 1.71 (5.25) | 1.38 (4.48) | 1.41 (4.82) | 1.84 (6.04) | 1.47 (4.81) | 1.64 (5.61) | 1.81 (6.22) | 1.71 (6.09) | 1.44 (5.61) |
+| EAGLE-3 | 1.78 (2.76) | 1.63 (2.54) | 1.54 (2.31) | 1.66 (2.58) | 2.11 (3.05) | 1.79 (2.52) | 1.92 (2.88) | 2.19 (3.05) | 1.91 (2.98) | 1.58 (2.70) |
+| PLD | 1.21 (1.40) | 1.43 (1.45) | 1.18 (1.28) | 1.18 (1.33) | 1.33 (1.56) | 1.22 (1.36) | 1.28 (1.53) | 1.26 (1.62) | 1.21 (1.65) | 1.07 (1.51) |
+| SAM-D | 1.16 (1.40) | 1.21 (1.44) | 1.03 (1.26) | 1.38 (1.70) | 1.38 (1.55) | 1.25 (1.34) | 1.32 (1.54) | 1.36 (1.66) | 1.32 (1.72) | 1.09 (1.54) |
+| JIT ($\gamma=4$) | 2.57 (3.41) | 2.91 (3.51) | 2.40 (3.14) | 2.47 (3.48) | 2.76 (3.74) | 2.46 (3.28) | 2.51 (3.64) | 2.67 (3.91) | 2.51 (4.01) | 2.15 (3.81) |
+| JIT ($\gamma=6$) | **2.62** (3.65) | **3.00** (3.79) | **2.41** (3.29) | **2.50** (3.70) | **2.84** (4.04) | **2.47** (3.43) | **2.53** (3.87) | **2.80** (4.28) | **2.70** (4.47) | **2.25** (4.09) |
+| JIT ($\gamma=8$) | 2.56 (3.64) | 2.97 (3.93) | 2.36 (3.34) | 2.44 (3.59) | 2.72 (4.04) | 2.46 (3.54) | 2.43 (3.88) | 2.77 (4.40) | 2.64 (4.52) | 2.15 (4.08) |
 
-所有目标模型统一使用 $\lambda=100$、$\omega=2h$；这两个值只在 Qwen3-0.6B 和少量 prompt 上做过小规模搜索。$\beta$、$\sigma$、$\alpha$ 每次生成时根据 prompt 计算一次，之后固定。
+### Qwen3-0.6B
 
-由于 embedding 的数值通常远小于隐藏特征，若不缩放，岭回归惩罚会压掉 token 部分。令 prompt 长度为 $n$，$\beta$ 使 embedding 的平均平方范数与特征一致：
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PLD | 1.35 (1.62) | 1.26 (1.49) | 1.13 (1.31) | 1.17 (1.35) | 1.40 (1.83) | 1.42 (1.61) | 1.46 (1.79) | 1.37 (1.80) | 1.56 (1.92) | 1.39 (1.84) |
+| SAM-D | 1.31 (1.68) | 1.29 (1.66) | 1.08 (1.30) | 1.09 (1.31) | 1.42 (1.87) | 1.40 (1.59) | 1.42 (1.86) | 1.60 (1.88) | 1.74 (2.04) | 1.52 (1.94) |
+| JIT ($\gamma=4$) | 2.54 (3.69) | 2.48 (3.41) | 2.31 (3.15) | 2.39 (3.28) | 2.83 (4.04) | 2.61 (3.55) | 2.76 (4.00) | 2.67 (4.04) | 2.72 (4.08) | 2.59 (4.02) |
+| JIT ($\gamma=6$) | 2.54 (4.03) | 2.27 (3.66) | 2.09 (3.31) | 2.29 (3.47) | 2.85 (4.56) | 2.57 (3.94) | 2.82 (4.51) | 2.85 (4.62) | 2.85 (4.70) | 2.75 (4.53) |
+| JIT ($\gamma=8$) | **2.69** (4.24) | **2.63** (3.81) | **2.31** (3.35) | **2.40** (3.50) | **3.09** (4.80) | **2.75** (4.06) | **3.04** (4.74) | **2.96** (4.81) | **3.08** (4.88) | **2.77** (4.74) |
 
-$$
-\beta^2=\frac{\frac{1}{n}\sum_{i=1}^{n}\left\|\mathbf{f}_{\mathrm{dec.}}(\mathbf{x}_{<i+1})\right\|_2^2}{\frac{1}{|V|}\sum_{y\in V}\left\|\mathbf{f}_{\mathrm{emb}}(y)\right\|_2^2}
-$$
+### SmolLM3-3B
 
-对 prompt 中 $n-1$ 个输入 $\mathbf{Z}_j$，令其均值为 $\bar{\mathbf{z}}$，则：
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PLD | 1.46 (1.84) | 1.52 (1.49) | 1.33 (1.30) | 1.32 (1.86) | 1.42 (1.46) | 1.38 (1.91) | 1.45 (1.83) | 1.37 (1.60) | 1.11 (1.66) | 1.02 (1.76) |
+| SAM-D | 1.59 (1.75) | 1.54 (1.95) | 1.28 (1.30) | **2.54** (3.08) | 1.44 (1.49) | 1.63 (2.40) | 1.47 (1.76) | 1.37 (1.67) | 1.16 (1.69) | 1.13 (1.90) |
+| JIT ($\gamma=4$) | 2.51 (3.55) | 2.74 (3.67) | **2.39** (3.02) | 2.43 (3.79) | **2.85** (3.58) | 2.38 (3.67) | 2.68 (3.89) | 2.75 (3.81) | 1.96 (3.77) | 2.07 (3.96) |
+| JIT ($\gamma=6$) | **2.57** (3.81) | **2.75** (3.67) | 2.32 (3.12) | 2.40 (4.36) | 2.78 (3.80) | **2.47** (3.80) | **2.73** (4.31) | **2.76** (4.16) | **2.18** (4.15) | 2.22 (4.39) |
+| JIT ($\gamma=8$) | 2.50 (4.42) | 2.71 (3.76) | 2.25 (3.17) | 2.42 (5.30) | 2.68 (3.88) | 2.34 (3.92) | 2.64 (4.75) | 2.72 (4.25) | 2.11 (4.25) | **2.23** (4.47) |
 
-$$
-\sigma^2=\frac{1}{n-1}\sum_{j=1}^{n-1}\left\|\mathbf{Z}_j-\bar{\mathbf{z}}\right\|_2^2
-$$
+### Phi-4-reasoning-plus（14B）
 
-$$
-\alpha=\frac{1}{n-1}\sum_{j=1}^{n-1}\left\|\mathbf{Z}_j\right\|_2^2
-$$
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PLD | 1.06 (1.50) | 1.39 (1.71) | 1.39 (1.76) | 1.09 (1.54) | 1.36 (1.65) | 1.43 (1.89) | 1.27 (1.60) | 1.19 (1.59) | 0.94 (1.51) | 0.87 (1.43) |
+| SAM-D | 1.13 (1.55) | 1.46 (1.75) | 1.59 (1.91) | 1.15 (1.56) | 1.47 (1.68) | 1.52 (1.95) | 1.36 (1.63) | 1.23 (1.59) | 0.97 (1.55) | 0.88 (1.45) |
+| JIT ($\gamma=4$) | 1.80 (3.56) | 2.10 (3.80) | 1.99 (3.55) | 1.83 (3.61) | 2.33 (3.84) | 1.94 (3.74) | 2.01 (3.72) | 2.14 (3.79) | 1.67 (3.73) | 1.53 (3.49) |
+| JIT ($\gamma=6$) | **1.83** (3.89) | 2.23 (4.24) | **2.04** (3.91) | **1.88** (3.90) | 2.44 (4.30) | **2.05** (4.20) | **2.08** (4.10) | **2.20** (4.23) | **1.71** (4.05) | **1.56** (3.71) |
+| JIT ($\gamma=8$) | 1.80 (3.99) | **2.24** (4.45) | 2.01 (4.02) | 1.82 (4.00) | **2.45** (4.48) | 2.03 (4.41) | 2.07 (4.29) | 2.19 (4.38) | 1.68 (4.17) | 1.52 (3.78) |
 
-生成途中不改变 $\sigma$ 和 $\alpha$，否则整个核矩阵 $\mathbf{D}$ 都会变化，$\mathbf{P}$ 必须从头计算。
+### DeepSeek-R1-Distill-Llama-70B
 
-## 主结果：免训练方法中最快，长回答上追赶并超过训练模型
+| 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PLD | 1.25 (1.39) | 1.36 (1.39) | 1.20 (1.29) | 1.17 (1.24) | 1.34 (1.46) | 1.20 (1.29) | 1.29 (1.48) | 1.41 (1.66) | 1.29 (1.65) | 1.17 (1.55) |
+| SAM-D | 1.55 (1.59) | 1.37 (1.39) | 1.19 (1.27) | 1.17 (1.25) | 1.35 (1.47) | 1.21 (1.30) | 1.30 (1.49) | 1.41 (1.69) | 1.31 (1.70) | 1.19 (1.58) |
+| JIT ($\gamma=4$) | 2.49 (3.50) | 2.68 (3.31) | 2.49 (3.24) | 2.43 (3.16) | 2.80 (3.74) | 2.46 (3.24) | 2.67 (3.84) | 2.76 (3.96) | 2.48 (3.96) | 2.44 (4.00) |
+| JIT ($\gamma=6$) | **2.52** (3.57) | **2.77** (3.52) | **2.53** (3.38) | **2.45** (3.29) | **2.95** (4.01) | **2.50** (3.38) | **2.82** (4.19) | **2.92** (4.43) | **2.69** (4.45) | **2.57** (4.42) |
+| JIT ($\gamma=8$) | 2.46 (3.59) | 2.70 (3.52) | 2.42 (3.31) | 2.33 (3.21) | 2.90 (4.13) | 2.39 (3.32) | 2.75 (4.31) | 2.86 (4.53) | 2.65 (4.48) | 2.56 (4.54) |
 
-下图先给出每个模型在 10 个数据集上的平均加速比，JIT 使用 $\gamma=6$。
+从这张大表能读出四层结论，而且彼此印证：
 
-![各方法在不同目标模型上的平均加速比](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/j_speedup_bars.tex)
+1. **相对免训练方法的胜利来自接受长度，而不是边际取巧**。JIT 的平均接受长度大多在 3–5 个 token，PLD 和 SAM-D 在几乎所有数据集上都不到 2。PLD 和 SAM-D 在个别重复性强的数据集上会有尖峰（如 SmolLM3-3B 的 NQ 上 SAM-D 达 2.54×），但按模型平均后，JIT 在每一个目标模型上都明显更快。
+2. **与训练草稿模型的对比，关键看 checkpoint 质量和生成长度**。DeepSeek-R1-Distill-Llama-8B 有官方 EAGLE-3 checkpoint，质量极高（接受长度常在 5–6.6），在每个数据集上都压过 JIT。Qwen3-8B 用的是第三方 EAGLE-3 checkpoint，它在多数短数据集上仍更快（2.96 vs 2.62、3.33 vs 2.95 等），但在 MATH-500、AIME、LCB 三个长推理数据集上被 JIT（$\gamma=6$）反超。Qwen3-32B 的第三方 EAGLE-3 checkpoint 接受长度只有 2.3–3.05，JIT 在全部 10 个数据集上都更快（平均加速 2.61 vs 1.81）。
+3. **接受长度高不等于墙钟快**。SpS 用 Qwen3-0.6B 当草稿器，接受长度最高能到 5–6.4，全场最高；但草稿树每深一层都要跑一次 Qwen3-0.6B 前向，草稿开销太大，导致它在 Qwen3-8B 上平均加速只有 0.87×（越投机越慢），在 Qwen3-32B 上也只有约 1.60×。这恰好反衬出 JIT 回归器只做轻量矩阵运算、每步只更新一次的优势。
+4. **小目标模型和草稿深度都表现稳健**。Qwen3-0.6B 这种通常难以从投机解码获益的小模型，JIT 依然拿到 2.59×–2.69× 的平均加速，和 32B 水平接近；没有公开草稿器的 SmolLM3-3B 和 70B 模型也分别有 2.52× 和 2.67×。另外，JIT 对草稿树深度 $\gamma$ 不敏感：同一目标模型在 $\gamma = 4, 6, 8$ 下的平均加速差异都小于 0.2，其中 $\gamma = 6$ 在 7 个模型中的 5 个上最好，是个省心的默认选择。
 
-> 图解：横轴是 7 个目标模型，纵轴是相对普通自回归解码的加速倍数，虚线为 1×。带纹理的柱表示依赖预训练草稿模型，实心柱表示无需预训练草稿模型。JIT 的平均加速依次为 Qwen3-8B 2.706×、R1-Llama-8B 2.210×、Qwen3-32B 2.611×、Qwen3-0.6B 2.588×、SmolLM3-3B 2.518×、Phi-4-reasoning-plus 2.004×、R1-Llama-70B 2.673×；PLD 和 SAM-D 各模型均值只在约 1.2× 到 1.5× 之间。
+### 为什么长文本更占优：接受长度随位置持续增长
 
-完整结果如下。每个单元格为“相对自回归解码的加速比（平均接受长度 $\tau$）”；加粗表示该目标模型、该数据集上的最高加速比。
+JIT 的学习发生在当前这条回答内部，因此它的草稿质量不是静态的。作者把 Qwen3-8B 在 10 个数据集上的所有投机步按「该步第一个新 token 落在输出序列的哪个位置区间」分桶，画出平均接受长度 $\tau$ 随输出位置的变化。
 
-| 目标模型 / 方法 | MT-Bench | WMT14 | CNN/DM | NQ | GSM8K | RAG | HumanEval | MATH-500 | AIME | LCB |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **Qwen3-8B / SpS** | 0.81（5.56） | 0.88（5.69） | 0.79（4.86） | 0.77（5.40） | 0.95（6.33） | 0.76（5.33） | 0.90（6.26） | 1.00（6.47） | 0.90（6.38） | 0.90（6.17） |
-| Qwen3-8B / EAGLE-2 | 2.09（3.02） | 2.37（3.19） | 2.34（3.01） | 2.28（3.10） | 2.39（3.24） | 2.35（3.37） | 2.04（2.89） | 1.98（2.68） | 1.35（2.49） | 1.43（2.39） |
-| Qwen3-8B / EAGLE-3 | **2.96**（4.51） | 2.61（3.89） | 2.67（3.92） | **2.99**（4.49） | **3.33**（4.91） | **3.08**（4.61） | **3.11**（4.83） | 2.58（4.27） | 2.17（4.21） | 2.46（4.29） |
-| Qwen3-8B / PLD | 1.36（1.49） | 1.58（1.56） | 1.40（1.31） | 1.46（1.70） | 1.57（1.69） | 1.39（1.48） | 1.48（1.69） | 1.47（1.70） | 1.28（1.77） | 1.33（1.72） |
-| Qwen3-8B / SAM-D | 1.42（1.51） | 1.58（1.56） | 1.42（1.32） | 1.43（1.43） | 1.62（1.75） | 1.39（1.45） | 1.54（1.75） | 1.48（1.76） | 1.34（1.84） | 1.36（1.79） |
-| Qwen3-8B / JIT，$\gamma=4$ | 2.62（3.68） | 2.95（3.70） | **2.71**（3.27） | 2.69（3.57） | 2.87（4.02） | 2.48（3.58） | 2.60（4.06） | 2.32（4.10） | 2.30（4.20） | 2.51（4.24） |
-| Qwen3-8B / JIT，$\gamma=6$ | 2.62（4.06） | **3.04**（4.06） | 2.64（3.39） | 2.67（4.43） | 2.95（4.48） | 2.52（3.83） | 2.72（4.58） | **2.78**（4.65） | **2.49**（4.82） | **2.64**（4.82） |
-| Qwen3-8B / JIT，$\gamma=8$ | 2.52（4.10） | 2.93（4.11） | 2.51（3.47） | 2.58（4.33） | 2.84（4.63） | 2.40（3.89） | 2.68（4.95） | 2.67（4.76） | 2.43（5.02） | 2.62（5.06） |
-| **R1-Llama-8B / EAGLE-3** | **3.54**（5.52） | **2.70**（4.51） | **2.92**（4.73） | **2.80**（4.76） | **3.75**（6.44） | **2.91**（4.93） | **3.42**（5.82） | **3.78**（6.49） | **2.74**（6.03） | **2.52**（5.15） |
-| R1-Llama-8B / PLD | 1.50（1.52） | 1.38（1.41） | 1.35（1.30） | 1.28（1.28） | 1.47（1.55） | 1.30（1.31） | 1.37（1.61） | 1.37（1.71） | 1.09（1.71） | 1.10（1.66） |
-| R1-Llama-8B / SAM-D | 1.51（1.54） | 1.46（1.43） | 1.36（1.29） | 1.38（1.53） | 1.46（1.56） | 1.33（1.36） | 1.40（1.62） | 1.33（1.78） | 1.11（1.78） | 1.10（1.69） |
-| R1-Llama-8B / JIT，$\gamma=4$ | 2.46（3.57） | 2.43（3.38） | 2.26（3.17） | 2.17（3.15） | 2.55（3.84） | 2.22（3.27） | 2.32（3.92） | 2.46（4.04） | 1.90（4.06） | 1.93（4.03） |
-| R1-Llama-8B / JIT，$\gamma=6$ | 2.32（4.04） | 2.22（3.56） | 2.09（3.31） | 2.04（3.28） | 2.53（4.25） | 2.08（3.41） | 2.31（4.46） | 2.50（4.53） | 2.02（4.59） | 1.99（4.54） |
-| R1-Llama-8B / JIT，$\gamma=8$ | 2.33（4.03） | 2.23（3.67） | 2.03（3.32） | 1.90（3.20） | 2.45（4.37） | 2.03（3.97） | 2.26（4.61） | 2.41（4.72） | 1.98（4.76） | 1.97（4.73） |
-| **Qwen3-32B / SpS** | 1.55（5.07） | 1.71（5.25） | 1.38（4.48） | 1.41（4.82） | 1.84（6.04） | 1.47（4.81） | 1.64（5.61） | 1.81（6.22） | 1.71（6.09） | 1.44（5.61） |
-| Qwen3-32B / EAGLE-3 | 1.78（2.76） | 1.63（2.54） | 1.54（2.31） | 1.66（2.58） | 2.11（3.05） | 1.79（2.52） | 1.92（2.88） | 2.19（3.05） | 1.91（2.98） | 1.58（2.70） |
-| Qwen3-32B / PLD | 1.21（1.40） | 1.43（1.45） | 1.18（1.28） | 1.18（1.33） | 1.33（1.56） | 1.22（1.36） | 1.28（1.53） | 1.26（1.62） | 1.21（1.65） | 1.07（1.51） |
-| Qwen3-32B / SAM-D | 1.16（1.40） | 1.21（1.44） | 1.03（1.26） | 1.38（1.70） | 1.38（1.55） | 1.25（1.34） | 1.32（1.54） | 1.36（1.66） | 1.32（1.72） | 1.09（1.54） |
-| Qwen3-32B / JIT，$\gamma=4$ | 2.57（3.41） | 2.91（3.51） | 2.40（3.14） | 2.47（3.48） | 2.76（3.74） | 2.46（3.28） | 2.51（3.64） | 2.67（3.91） | 2.51（4.01） | 2.15（3.81） |
-| Qwen3-32B / JIT，$\gamma=6$ | **2.62**（3.65） | **3.00**（3.79） | **2.41**（3.29） | **2.50**（3.70） | **2.84**（4.04） | **2.47**（3.43） | **2.53**（3.87） | **2.80**（4.28） | **2.70**（4.47） | **2.25**（4.09） |
-| Qwen3-32B / JIT，$\gamma=8$ | 2.56（3.64） | 2.97（3.93） | 2.36（3.34） | 2.44（3.59） | 2.72（4.04） | 2.46（3.54） | 2.43（3.88） | 2.77（4.40） | 2.64（4.52） | 2.15（4.08） |
-| **Qwen3-0.6B / PLD** | 1.35（1.62） | 1.26（1.49） | 1.13（1.31） | 1.17（1.35） | 1.40（1.83） | 1.42（1.61） | 1.46（1.79） | 1.37（1.80） | 1.56（1.92） | 1.39（1.84） |
-| Qwen3-0.6B / SAM-D | 1.31（1.68） | 1.29（1.66） | 1.08（1.30） | 1.09（1.31） | 1.42（1.87） | 1.40（1.59） | 1.42（1.86） | 1.60（1.88） | 1.74（2.04） | 1.52（1.94） |
-| Qwen3-0.6B / JIT，$\gamma=4$ | 2.54（3.69） | 2.48（3.41） | 2.31（3.15） | 2.39（3.28） | 2.83（4.04） | 2.61（3.55） | 2.76（4.00） | 2.67（4.04） | 2.72（4.08） | 2.59（4.02） |
-| Qwen3-0.6B / JIT，$\gamma=6$ | 2.54（4.03） | 2.27（3.66） | 2.09（3.31） | 2.29（3.47） | 2.85（4.56） | 2.57（3.94） | 2.82（4.51） | 2.85（4.62） | 2.85（4.70） | 2.75（4.53） |
-| Qwen3-0.6B / JIT，$\gamma=8$ | **2.69**（4.24） | **2.63**（3.81） | **2.31**（3.35） | **2.40**（3.50） | **3.09**（4.80） | **2.75**（4.06） | **3.04**（4.74） | **2.96**（4.81） | **3.08**（4.88） | **2.77**（4.74） |
-| **SmolLM3-3B / PLD** | 1.46（1.84） | 1.52（1.49） | 1.33（1.30） | 1.32（1.86） | 1.42（1.46） | 1.38（1.91） | 1.45（1.83） | 1.37（1.60） | 1.11（1.66） | 1.02（1.76） |
-| SmolLM3-3B / SAM-D | 1.59（1.75） | 1.54（1.95） | 1.28（1.30） | **2.54**（3.08） | 1.44（1.49） | 1.63（2.40） | 1.47（1.76） | 1.37（1.67） | 1.16（1.69） | 1.13（1.90） |
-| SmolLM3-3B / JIT，$\gamma=4$ | 2.51（3.55） | 2.74（3.67） | **2.39**（3.02） | 2.43（3.79） | **2.85**（3.58） | 2.38（3.67） | 2.68（3.89） | 2.75（3.81） | 1.96（3.77） | 2.07（3.96） |
-| SmolLM3-3B / JIT，$\gamma=6$ | **2.57**（3.81） | **2.75**（3.67） | 2.32（3.12） | 2.40（4.36） | 2.78（3.80） | **2.47**（3.80） | **2.73**（4.31） | **2.76**（4.16） | **2.18**（4.15） | 2.22（4.39） |
-| SmolLM3-3B / JIT，$\gamma=8$ | 2.50（4.42） | 2.71（3.76） | 2.25（3.17） | 2.42（5.30） | 2.68（3.88） | 2.34（3.92） | 2.64（4.75） | 2.72（4.25） | 2.11（4.25） | **2.23**（4.47） |
-| **Phi-4-reasoning-plus / PLD** | 1.06（1.50） | 1.39（1.71） | 1.39（1.76） | 1.09（1.54） | 1.36（1.65） | 1.43（1.89） | 1.27（1.60） | 1.19（1.59） | 0.94（1.51） | 0.87（1.43） |
-| Phi-4-reasoning-plus / SAM-D | 1.13（1.55） | 1.46（1.75） | 1.59（1.91） | 1.15（1.56） | 1.47（1.68） | 1.52（1.95） | 1.36（1.63） | 1.23（1.59） | 0.97（1.55） | 0.88（1.45） |
-| Phi-4-reasoning-plus / JIT，$\gamma=4$ | 1.80（3.56） | 2.10（3.80） | 1.99（3.55） | 1.83（3.61） | 2.33（3.84） | 1.94（3.74） | 2.01（3.72） | 2.14（3.79） | 1.67（3.73） | 1.53（3.49） |
-| Phi-4-reasoning-plus / JIT，$\gamma=6$ | **1.83**（3.89） | 2.23（4.24） | **2.04**（3.91） | **1.88**（3.90） | 2.44（4.30） | **2.05**（4.20） | **2.08**（4.10） | **2.20**（4.23） | **1.71**（4.05） | **1.56**（3.71） |
-| Phi-4-reasoning-plus / JIT，$\gamma=8$ | 1.80（3.99） | **2.24**（4.45） | 2.01（4.02） | 1.82（4.00） | **2.45**（4.48） | 2.03（4.41） | 2.07（4.29） | 2.19（4.38） | 1.68（4.17） | 1.52（3.78） |
-| **R1-Llama-70B / PLD** | 1.25（1.39） | 1.36（1.39） | 1.20（1.29） | 1.17（1.24） | 1.34（1.46） | 1.20（1.29） | 1.29（1.48） | 1.41（1.66） | 1.29（1.65） | 1.17（1.55） |
-| R1-Llama-70B / SAM-D | 1.55（1.59） | 1.37（1.39） | 1.19（1.27） | 1.17（1.25） | 1.35（1.47） | 1.21（1.30） | 1.30（1.49） | 1.41（1.69） | 1.31（1.70） | 1.19（1.58） |
-| R1-Llama-70B / JIT，$\gamma=4$ | 2.49（3.50） | 2.68（3.31） | 2.49（3.24） | 2.43（3.16） | 2.80（3.74） | 2.46（3.24） | 2.67（3.84） | 2.76（3.96） | 2.48（3.96） | 2.44（4.00） |
-| R1-Llama-70B / JIT，$\gamma=6$ | **2.52**（3.57） | **2.77**（3.52） | **2.53**（3.38） | **2.45**（3.29） | **2.95**（4.01） | **2.50**（3.38） | **2.82**（4.19） | **2.92**（4.43） | **2.69**（4.45） | **2.57**（4.42） |
-| R1-Llama-70B / JIT，$\gamma=8$ | 2.46（3.59） | 2.70（3.52） | 2.42（3.31） | 2.33（3.21） | 2.90（4.13） | 2.39（3.32） | 2.75（4.31） | 2.86（4.53） | 2.65（4.48） | 2.56（4.54） |
+![Figure 7：Qwen3-8B 上平均接受长度随输出位置的变化](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/i_tau_position.tex)
 
-### 免训练对比：优势来自更高的接受长度
+> 图解：横轴是输出 token 位置区间（0–256、256–512、512–1k、1k–2k、2k–4k、4k–8k、8k–16k），纵轴是该区间内投机步的平均接受长度 $\tau$。实线代表无预训练草稿模型的方法（PLD、SAM-D、JIT），虚线代表有预训练草稿模型的方法（SpS、EAGLE-2、EAGLE-3）。橙色 JIT 曲线（$\gamma=6$）从第一桶的 3.42（正文约写为 3.4）一路单调爬升到 8k–16k 桶的 4.98（约写为 5.0）；蓝色 EAGLE-3 曲线始终在 4.23–4.56 之间徘徊，在 1k–2k 区间（4.563）被 JIT（4.620）超过；EAGLE-2 在 2k 之后明显下滑（从 1k–2k 的 3.65 跌到 8k–16k 的 2.17）；PLD 和 SAM-D 始终在 1.3–1.95 之间；SpS 虽高达 5.7–6.4，但受其草稿模型运行成本拖累，整体加速反而垫底。
 
-PLD 和 SAM-D 是 JIT 最直接的竞争者，三者都不需要预训练草稿模型。JIT 在每个目标模型上的平均速度都更快：复制方法的 $\tau$ 在几乎所有数据集上低于 2，而 JIT 大多处于 3 到 5 之间。
+这条曲线直接验证了作者在引言里的核心假设：当前回答的后文，用当前回答自身的数据来预测，比用离线固定语料更准。JIT 开局只靠提示词的样本冷启动，所以前 256 个 token 的 $\tau$ 只有 3.42，低于 EAGLE-3 的 4.35；但随着接受样本不断积累，它学到了这条推理链当前的术语、句式和解法结构，$\tau$ 持续上升。EAGLE-3 参数固定，$\tau$ 基本原地踏步；EAGLE-2 在长推理后期甚至越跑越偏。这也解释了为什么 JIT 在 MATH-500、AIME、LCB 这些动辄上万 token 的任务上能反超第三方 EAGLE-3，而在几百到一千 token 就结束的短任务上起步吃亏。
 
-原因不只是“从当前文本学习”，而是学习方式不同。复制方法必须等到当前后缀与历史片段精确匹配；核回归器则能把当前特征和 token 映射到相似训练原型，即使表面 token 序列没有重复，也能给出有用草稿。
+### SGLang 引擎下的交叉验证
 
-### 训练模型对比：草稿质量高，不等于端到端一定快
+为了排除「加速只来自无编译 PyTorch 原型」的疑问，作者在 CUDA Graph 优化的 SGLang 中复现了 JIT，并与 SGLang 自己的 EAGLE-3 对比。JIT 此处使用 $\omega = h$ 预算和 32k 草稿词表，规律与主表一致。
 
-在 DeepSeek-R1-Distill-Llama-8B 上，官方 EAGLE-3 在每个数据集都快于 JIT，说明高质量、匹配目标模型的离线草稿器仍然很有价值。Qwen3-8B 的第三方 EAGLE-3 也在多数短任务上领先，但 JIT 在 MATH-500、AIME、LCB 三个长任务上反超；在 Qwen3-32B 上，JIT 则在全部 10 个数据集上快于 EAGLE-3。
+| 目标模型与方法 | MT-Bench | HumanEval | MATH-500 | AIME |
+| --- | --- | --- | --- | --- |
+| Qwen3-8B: EAGLE-3 | **2.32** (4.55) | **2.52** (4.96) | 2.26 (4.27) | 2.04 (4.26) |
+| Qwen3-8B: JIT | 2.23 (3.74) | 2.45 (4.30) | **2.45** (4.24) | **2.43** (4.40) |
+| Qwen3-32B: EAGLE-3 | 1.93 (2.85) | 1.99 (2.88) | 2.15 (3.06) | 1.87 (2.97) |
+| Qwen3-32B: JIT | **2.53** (3.43) | **2.61** (3.72) | **2.91** (4.07) | **2.75** (4.15) |
+| DeepSeek-R1-Distill-Llama-8B: EAGLE-3 | **2.87** (5.54) | **3.17** (5.75) | **3.63** (6.65) | **3.04** (5.92) |
+| DeepSeek-R1-Distill-Llama-8B: JIT | 2.12 (3.62) | 2.35 (4.19) | 2.60 (4.39) | 2.46 (4.38) |
 
-SpS 进一步说明不能只看 $\tau$。它用 Qwen3-0.6B 草稿，在 Qwen3-8B 上取得所有方法中最高的接受长度，却因草稿树每一层都要运行一次这个小模型，平均速度只有自回归解码的 0.866×。在 Qwen3-32B 上，目标模型更贵，SpS 才达到 1.595× 平均加速。JIT 的特征回归开销更轻，因此能把较高的 $\tau$ 更有效地转化为墙钟收益。
+在 SGLang 中，Qwen3-32B 上 JIT 四个数据集全胜（MT-Bench 2.53 对 1.93，MATH-500 2.91 对 2.15）；Qwen3-8B 上 JIT 赢下 MATH-500 和 AIME 两个长任务，EAGLE-3 赢下两个短任务；官方 checkpoint 加持的 R1-Distill-Llama-8B 依然是 EAGLE-3 领先。这说明 JIT 的竞争力在工程优化后的推理框架里同样成立。
 
-### 随回答变长，JIT 越学越适合当前文本
+## 消融实验：四个设计选择各自值多少
 
-![Qwen3-8B 上接受长度随输出位置的变化](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/i_tau_position.tex)
-
-> 图解：横轴按新 token 的输出位置分桶，从 0–256 到 8k–16k；纵轴是落在各桶内的投机步骤的平均接受长度 $\tau$。实线为无需预训练草稿模型的方法，虚线为使用预训练草稿模型的方法。JIT 从首桶的 3.423 增至末桶的 4.976，在约第一个千 token 后超过 EAGLE-3；EAGLE-3 始终在约 4.2 到 4.6，EAGLE-2 在 2k 后明显下降。SpS 的 $\tau$ 从 5.704 增至 6.376，虽然最高，但其草稿前向成本使端到端速度仍受限制。
-
-这条曲线对应了 JIT 的核心假设：续写当前回答，最好从当前回答本身学习。回归器刚开始只有 prompt 样本，所以接受长度低于 EAGLE-3；随着验证不断产生当前回答的真实特征，它逐渐适应这段文本的主题、词汇和局部结构。论文将这一趋势概括为 $\tau$ 从最初 256 token 的 3.4 增至 8192 token 之后的 5.0。
-
-### 小模型、无草稿模型与树深度
-
-JIT 对没有公开草稿模型的 SmolLM3-3B、Phi-4-reasoning-plus 和 R1-Llama-70B 都能直接应用，平均加速分别为 2.518×、2.004×、2.673×。Qwen3 系列从 0.6B 到 32B，JIT 的平均加速也只有很小变化。
-
-小目标模型尤其值得注意：此时草稿开销更容易抵消投机收益，但 JIT 在 Qwen3-0.6B 上仍达到 2.588× 平均加速，而 PLD、SAM-D 分别只有 1.351×、1.386×。
-
-树深度对结果影响不大。对每个目标模型，$\gamma=4$、6、8 的跨数据集平均加速差异都小于 0.2；$\gamma=6$ 在 7 个目标中的 5 个上取得最佳均值。不过，小模型 Qwen3-0.6B 的多数单数据集最佳结果来自 $\gamma=8$，所以具体部署仍有调参空间。
-
-## SGLang 验证：换到优化过的推理引擎，趋势仍成立
-
-作者还在启用 CUDA graphs 的 SGLang 中实现 JIT，并与 SGLang 自己的 EAGLE-3 实现比较。两边使用相同的草稿树构建；JIT 在这里设置 $\omega=h$，并在相应 EAGLE-3 检查点使用的 32k 草稿词表上生成候选。
-
-下表仍采用“加速比（$\tau$）”格式，加粗为同一模型、数据集上的较高加速比。
-
-| 目标模型 / 方法 | MT-Bench | HumanEval | MATH-500 | AIME |
-|---|---|---|---|---|
-| Qwen3-8B / EAGLE-3 | **2.32**（4.55） | **2.52**（4.96） | 2.26（4.27） | 2.04（4.26） |
-| Qwen3-8B / JIT | 2.23（3.74） | 2.45（4.30） | **2.45**（4.24） | **2.43**（4.40） |
-| Qwen3-32B / EAGLE-3 | 1.93（2.85） | 1.99（2.88） | 2.15（3.06） | 1.87（2.97） |
-| Qwen3-32B / JIT | **2.53**（3.43） | **2.61**（3.72） | **2.91**（4.07） | **2.75**（4.15） |
-| R1-Llama-8B / EAGLE-3 | **2.87**（5.54） | **3.17**（5.75） | **3.63**（6.65） | **3.04**（5.92） |
-| R1-Llama-8B / JIT | 2.12（3.62） | 2.35（4.19） | 2.60（4.39） | 2.46（4.38） |
-
-结果与主实验一致：Qwen3-8B 上 EAGLE-3 赢在两个短任务，JIT 赢在两个长任务；Qwen3-32B 上 JIT 四项全胜；拥有准确官方草稿器的 R1-Llama-8B 上，EAGLE-3 保持领先。
-
-## 消融实验：在线性、非线性核、拒绝对与双队列各自贡献了什么
-
-消融统一在 Qwen3-8B、$\gamma=6$ 下进行，覆盖 MT-Bench、HumanEval、MATH-500 和 AIME。完整 JIT 在这四项上的平均加速为 2.65，平均 $\tau$ 为 4.53。
+消融在 Qwen3-8B（$\gamma = 6$）上进行，选两个短数据集 MT-Bench、HumanEval 和两个长数据集 MATH-500、AIME。完整 JIT 在这四个数据集上的平均加速为 **2.65**，平均接受长度 $\tau$ 为 **4.53**。下表完整保留各变体的「加速比（$\tau$）」，加粗为每列最优。
 
 | 草稿器变体 | MT-Bench | HumanEval | MATH-500 | AIME |
-|---|---|---|---|---|
-| 完整 JIT | **2.62**（4.06） | **2.72**（4.58） | **2.78**（4.65） | **2.49**（4.82） |
-| 线性回归，primal solution，保留所有样本 | 2.13（3.06） | 2.20（3.30） | 2.16（3.20） | 1.76（3.16） |
-| Frozen：复用上一个 prompt 结束时的回归器，当前 prompt 不更新 | 1.15（1.56） | 1.09（1.74） | 1.21（1.71） | 0.95（1.69） |
-| 不使用拒绝对 | 1.74（2.55） | 2.05（3.13） | 2.11（3.32） | 1.98（3.71） |
-| 接受对与拒绝对共用一个队列 | 2.61（3.85） | 2.66（4.42） | 2.57（4.41） | 2.36（4.55） |
+| --- | --- | --- | --- | --- |
+| JIT（完整方法） | **2.62** (4.06) | **2.72** (4.58) | **2.78** (4.65) | **2.49** (4.82) |
+| Linear（原空间线性解） | 2.13 (3.06) | 2.20 (3.30) | 2.16 (3.20) | 1.76 (3.16) |
+| Frozen（冻结上一回答的回归器） | 1.15 (1.56) | 1.09 (1.74) | 1.21 (1.71) | 0.95 (1.69) |
+| No rejected pairs（只用接受样本） | 1.74 (2.55) | 2.05 (3.13) | 2.11 (3.32) | 1.98 (3.71) |
+| One queue（单队列） | 2.61 (3.85) | 2.66 (4.42) | 2.57 (4.41) | 2.36 (4.55) |
 
-### 必须在当前回答内持续学习
+### 1. 当前回答的在线学习不可省：Frozen 变体
 
-Frozen 变体用数据集里上一个 prompt 的生成结果训练回归器，然后冻结并用于当前 prompt。它的平均 $\tau$ 只有 1.68，平均加速只有 1.10，在 AIME 上甚至只有 0.95×，比普通自回归还慢。
+如果不用当前回答的数据，而是拿数据集里上一条提示词生成的回答来训练回归器，然后在当前提示词上冻结它做草稿（Frozen），平均接受长度直接崩到 **1.68**，平均加速只有 **1.10**，在 AIME 上甚至只有 0.95×，比自回归还慢。这说明在一个回答上学到的特征转移规律几乎不能跨回答直接迁移——反过来，这正是 JIT 坚持边生成边学习、并断言「后文应从当前回答预测」的实证依据。
 
-这说明从一段回答学到的内容很难直接迁移到下一段回答。JIT 的收益不是来自一个可以反复使用的通用小模型，而是来自对当前序列的持续拟合。
+### 2. 核非线性不可省：Linear 变体
 
-### 非线性核不是可有可无的装饰
+把核回归换成恒等特征映射的线性回归（在原空间用递归最小二乘 RLS 更新）。因为原空间更新成本不随样本数增长，Linear 变体可以保留全部历史样本、不设预算。但即便记忆容量不受限，它的平均接受长度仍从 **4.53 掉到 3.18**，平均加速从 **2.65 掉到 2.06**。这验证了「同一个 token 在不同上下文下的特征偏移不同」并不是纸面动机，去掉高斯核的非线性表达力，草稿质量明显受损。
 
-把核回归器换成线性回归器，并使用递归最小二乘更新 primal solution。线性版本不受样本预算限制，可以保留全部训练对，但平均 $\tau$ 仍从 4.53 降至 3.18，平均加速从 2.65 降至 2.06。
+### 3. 拒绝样本是冷启动和持续学习的燃料：No rejected pairs 变体
 
-更多样本没有弥补表达能力的不足，说明“token 的影响依赖上下文”确实是特征预测需要建模的性质。
+只用被接受的样本训练（No rejected pairs），平均接受长度降到 **3.18**，平均加速降到 **1.97**（四个数据集数值为 1.74、2.05、2.11、1.98）。要知道拒绝样本占新样本的绝大多数，而且不需要任何额外目标模型前向——丢掉它们等于把每次验证免费送来的九成数据扔了。
 
-### 拒绝对主要缓解冷启动，也一直提供收益
+![Figure 8：消融变体的平均接受长度随输出位置变化](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/h_ablation_position.tex)
 
-只使用接受对时，平均 $\tau$ 降至 3.18，平均加速降至 1.97。分位置曲线进一步展示了拒绝对的作用。
+> 图解：横纵轴含义与图 7 相同，测试数据为 Qwen3-8B（$\gamma=6$）在 MT-Bench、HumanEval、MATH-500、AIME 四个数据集上的合计结果。橙色圆点完整 JIT 从 0–256 区间的 3.38 升至 8k–16k 区间的 4.99（精确坐标 3.384 到 4.985）。青色方块 No rejected pairs 在开局只有 1.86（精确 1.857），前 512 个 token 与完整 JIT 差距极大，之后虽随接受样本积累追到 4.08，但仍明显低于完整 JIT 的 4.99。紫色三角 One queue 在前 512 个 token（预算尚未填满）与完整 JIT 几乎重合，之后逐渐落后，8k–16k 区间只有 4.65。
 
-![拒绝对与双队列的分位置消融](https://raw.githubusercontent.com/kebijuelun/research-blog-repo/main/arxiv/Just-in-Time-Speculative-Decoding/figures/h_ablation_position.tex)
+拒绝样本的最大作用在于摊平冷启动：回答刚开始时接受样本极少，回归器很容易欠拟合；拒绝样本一次性把草稿树上所有被验证过的分支特征都补进来，让模型在第一轮验证后就能学到「哪些分支不对、真实分支往哪走」。图 8 显示第一桶 $\tau$ 从 3.38 掉到 1.86，正是冷启动样本匮乏的直接后果。
 
-> 图解：横轴为输出位置桶，纵轴为平均接受长度 $\tau$，实验汇总 MT-Bench、HumanEval、MATH-500 和 AIME。完整 JIT 在首桶为 3.384，不使用拒绝对则只有 1.857；到 8k–16k 桶，两者分别为 4.985 和 4.078，差距缩小但未消失。单队列版本在预算尚未填满的前 512 token 几乎与完整 JIT 重合，之后逐渐落后，末桶为 4.649。
+### 4. 双队列保护长程记忆：One queue 变体
 
-### 双队列保住接受对的长程记忆
+把接受样本和拒绝样本合并进一个容量 $\omega$ 的单队列（先进先出），开局前 512 个 token 预算还没填满，两者曲线几乎重合；预算满了之后，拒绝样本以约十倍于接受样本的速度涌入，把老的接受样本迅速冲掉。结果单队列里剩下的接受样本只覆盖最后几百个位置，而双队列能将接受样本保留在最近 $\omega/2 = 4096$ 个位置内（$\omega = 2h$，此处对应上下文窗口配额）。到 8k–16k 区间，单队列接受长度是 4.65，双队列是 4.99；平均加速也从 **2.65 降到 2.55**。这个差距不算夸张，但方向非常稳定，说明用很便宜的配额规则保护长程上下文是值得的。
 
-单队列会按年龄遗忘样本，不区分类型。由于每步拒绝对数量大约是接受对的十倍，接受对很快就被挤出去，只能覆盖最近几百个位置；双队列则能让接受队列覆盖最近 $\omega/2=4096$ 个位置。
+## 局限与适用边界
 
-两种方案在最初 512 token 基本一致，因为预算尚未填满；预算饱和后才明显分化。8192 token 之后，单队列的 $\tau$ 为 4.65，双队列为 4.99，平均加速也从 2.65 降到 2.55。相比其他消融，单队列损失较小，但它验证了“长程接受上下文 + 短程拒绝分支”这一资源分配方式。
+作者在正文中坦率列出了三条局限，复现或落地时需要一起考虑：
 
-## 结论与边界
+- **有好的预训练草稿模型时，未必打得过**。如果目标模型已经有高质量训练草稿器——典型就是 DeepSeek-R1-Distill-Llama-8B 的官方 EAGLE-3 checkpoint——官方 EAGLE-3 依然更快。JIT 的主场是「没有现成草稿器的新模型」「第三方 checkpoint 质量一般」以及「超长推理生成」。
+- **冷启动导致短回答收益偏低**。每条回答开始时回归器只有提示词样本，前几百个 token 的接受长度明显低于后面。短回答还没来得及进入高接受率区间就结束了，因此相对收益不如长推理任务；MT-Bench 两轮对话还要各自从头拟合，也放大了这一点。
+- **float64 与大矩阵内存开销**。为保证数值稳定必须用 float64 存储 $\omega \times \omega$ 的 $\mathbf{P}$。当预算 $\omega$ 与隐藏维度 $h$ 成正比（默认 $\omega = 2h$）时，内存随 $h^2$ 增长。对大隐藏维度模型，这块开销需要认真核算。
 
-- JIT 把目标模型验证时已经计算的真实隐藏特征变成训练数据，在当前回答内部在线学习草稿器，无需离线训练，也不要求新目标模型已有配套草稿检查点。
-- 核岭回归用“线性核 + 高斯核”预测下一位置特征，复用目标模型输出头生成草稿分布；添加与遗忘样本通过秩 $k_{\mathrm{new}}+r$ 的闭式更新完成，得到保留样本上的精确岭回归解。
-- 在 7 个 0.6B–70B 模型和 10 个数据集上，JIT 的模型级平均加速为 2.0×–2.7×，全面超过 PLD、SAM-D 等免训练方法，并在长推理任务和部分模型上超过 EAGLE-3。
-- 接受长度会随当前回答变长而提高，小模型也能获得与大模型接近的加速；双队列和拒绝对分别帮助保留长程上下文、缓解生成初期的冷启动。
-- 方法仍有明确边界：准确的训练草稿器可以更快，短回答因冷启动收益较少；float64 的 $\omega\times\omega$ 矩阵在 $\omega$ 与隐藏维度 $h$ 成比例时，使内存随 $h^2$ 增长。
+此外，从方法假设本身看，目标模型需要能拆解为 embedding 表 $\mathbf{f}_{\text{emb}}$、隐藏特征函数 $\mathbf{f}_{\text{dec.}}$ 和打分头 $f_{\text{head}}$，并且要能在验证时方便地取出每个草稿位置最后一层隐藏特征。标准 decoder-only Transformer 都满足这一点，但如果某个模型架构或推理后端不暴露中间隐藏状态，接入成本就会上升。
 
-后续方向可以围绕更低精度下的稳定更新、更紧凑的核矩阵表示，以及短回答冷启动优化展开，让在线草稿学习覆盖更广泛的部署条件。
+## 总结与展望
 
-> 本文参考自 [Just-in-Time Speculative Decoding](https://arxiv.org/abs/2612.35758)
+- **核心范式**：JIT 把投机解码每次验证顺手算出的精确隐藏特征变成训练对，在当前回答里边生成边训练草稿器，彻底免去离线训练，新模型发布即可使用。
+- **关键模型**：草稿器是预测下一隐藏特征的核岭回归（线性核 + 高斯核），复用目标模型的 $f_{\text{head}}$ 转成词表分布，再接入 EAGLE-2 式动态草稿树。
+- **高效精确更新**：利用 Schur 补和主子块消元，对核矩阵逆 $\mathbf{P}$ 与系数 $\mathbf{C}$ 做秩为 $k_{\text{new}} + r$ 的闭式修正，只反演小矩阵；配合接受/拒绝双 FIFO 队列把样本数限制在 $\omega = 2h$。更新只发生在验证步之间，采样分布严格保持与目标模型一致。
+- **实证表现**：在 0.6B–70B 的 7 个模型、10 个数据集上平均加速 2.0×–2.7×，全面优于 PLD、SAM-D 等免训练方法；接受长度随生成长度上升（Qwen3-8B 上从 3.4 升至 5.0），在长推理任务上可反超第三方 EAGLE-3，小模型上也不失速。
+- **主要代价**：官方优质 EAGLE-3 checkpoint 仍更强；短回答受冷启动限制；float64 下 $\mathbf{P}$ 的显存随隐藏维度平方增长。代码已在 GitHub 开源（`https://github.com/ayoubhammal/jit-speculation`）。
+
+一句话展望：JIT 证明了「验证副产品 + 闭式核回归」足以替代大量离线草稿训练，后续值得期待的方向是降低 float64 大矩阵的显存占用、缩短冷启动窗口，并把它与更高效的树结构搜索和服务端批处理调度结合起来。
+
+> 本文参考自 [Just-in-Time Speculative Decoding](http://arxiv.org/abs/2612.35758v1)
