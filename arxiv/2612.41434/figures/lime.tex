@@ -1,0 +1,16 @@
+\begin{minipage}{\linewidth}
+\foreach \i/\t in {0/1.4 s: first grasp,1/2.1 s: Check 1 stops the movement,2/4.1 s: Check 2 continues,3/6.4 s: lime released}{%
+\begin{minipage}[t]{.2465\linewidth}{\sffamily\fontsize{7}{8.5}\selectfont\strut\t\par}\vspace{1.5pt}\LoopImg[width=\linewidth]{figures/lime-\i.jpg}\end{minipage}\ifnum\i<3\hfill\fi}
+\par\vspace{7pt}
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=4.4cm,xmin=0,xmax=6.67,ymin=0,ymax=165,xlabel={Time (s)},ylabel={Fingertip gap (mm)},
+ font=\sffamily\footnotesize,axis x line*=bottom,axis y line*=left,axis line style={Hair},tick style={Hair},ytick={0,44,75,150},xtick={0,1,...,6},label style={color=Soft},ticklabel style={/pgf/number format/assume math mode=true},clip=false]
+\addplot[Signal,dashed,line width=.8pt,domain=0:6.67,samples=2]{44};
+\addplot[Ink,line width=1.1pt] table {figures/gap.dat};
+\addplot[only marks,mark=*,mark size=2.6pt,mark options={draw=white,fill=Rust,line width=.8pt}] coordinates {(2.0667,32.51)(4.0667,75.27)};
+\node[anchor=north,Rust] at (axis cs:2.0667,28) {\textbf{Check 1: 32.5 mm}};
+\node[anchor=south,Rust] at (axis cs:4.3,80) {\textbf{Check 2: 75.3 mm}};
+\node[anchor=south east,Soft] at (axis cs:6.67,4) {Below 44 mm: probably empty};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}

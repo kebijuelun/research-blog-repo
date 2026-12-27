@@ -1,0 +1,12 @@
+\begin{tikzpicture}[x=\linewidth/1468,y=-\linewidth/1468,every node/.style={inner sep=0pt,outer sep=0pt}]
+\node[anchor=north west] at (0,0) {\includegraphics[width=.7766\linewidth]{figures/rig-external.jpg}};
+\foreach \f/\y/\t in {head/122/Head camera,left/373/Left wrist,right/637/Right wrist}{
+  \node[anchor=west] (\f) at (1168,\y) {\LoopImg[width=.2044\linewidth]{figures/rig-\f.jpg}};
+  \node[anchor=north west,fill=black,fill opacity=.62,text opacity=1,text=white,font=\sffamily\fontsize{7}{8}\selectfont,inner sep=2.5pt] at (\f.north west) {\t};}
+\begin{scope}[Signal,line width=1.1pt]
+\draw (655,146)--(850,146)--(920,122)--(1168,122);
+\draw (916,378)--(1000,378)--(1050,373)--(1168,373);
+\draw (487,598)--(560,683)--(1100,683)--(1144,639)--(1168,639);
+\foreach \p in {(655,146),(916,378),(487,598)}\filldraw[draw=white,line width=.7pt] \p circle[radius=2.6pt];
+\end{scope}
+\end{tikzpicture}

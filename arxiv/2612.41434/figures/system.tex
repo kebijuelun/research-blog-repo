@@ -1,0 +1,51 @@
+\begin{tikzpicture}[x=\linewidth/100,y=\linewidth/100,
+ every node/.style={inner sep=0pt,outer sep=0pt,font=\sffamily\fontsize{7.8}{9.6}\selectfont},
+ dark/.style={fill=Ink!92,rounded corners=3pt},card/.style={draw=PeachEdge,fill=Peach!45,rounded corners=2.5pt,line width=.6pt},
+ go/.style={-{Stealth[length=5pt,width=4.6pt]},Rust,line width=.9pt},cam/.style={fill=black,fill opacity=.6,text opacity=1,text=white,font=\sffamily\fontsize{6.2}{7}\selectfont,inner sep=2pt}]
+% Preparation
+\fill[Paper,rounded corners=4pt] (0,0) rectangle (100,-31.5);
+\node[text=Rust,font=\ttfamily\fontsize{7.6}{9}\selectfont] at (47,-2.6) {PREPARATION};
+\node[anchor=east,text=Soft] at (98,-2.6) {Once per configuration};
+\filldraw[draw=Hair,fill=white,rounded corners=2.5pt] (2,-5.5) rectangle (24,-22.5);
+\node at (13,-12.4) {\includegraphics[width=.19\linewidth]{figures/probot-front.png}};
+\node at (13,-20.4) {\Pone{} model};
+\draw[card] (2,-24.2) rectangle (24,-29.5); \node at (13,-26.85) {\textbf{Predefined tools}};
+\draw[Rust,line width=.9pt] (24.6,-14)--(27.5,-14)--(27.5,-26.85)--(24.6,-26.85);
+\draw[go] (27.5,-17.5)--(31.6,-17.5);
+\path[dark] (32,-5.5) rectangle (63,-29.5);
+\node[text=white,font=\sffamily\bfseries\fontsize{10}{12}\selectfont] at (47.5,-8.3) {Codex};
+\node[text=white!85!black] at (47.5,-11.4) {Writes and tests Python tools};
+\draw[white!35!black] (34,-13.4)--(61,-13.4);
+\node[anchor=north west,text=white,align=left,font=\ttfamily\fontsize{6.7}{8.7}\selectfont] at (34.2,-14.8) {\textcolor{PeachEdge}{def fk(q):}\\\ \ \ \ data.qpos[addr] = q\\\ \ \ \ mj.mj\_kinematics(model, data)\\\ \ \ \ mj.mj\_comPos(model, data)\\\ \ \ \ mj.mj\_camlight(model, data)\\\ \ \ \ \textcolor{PeachEdge}{return data}};
+\draw[go] (63.8,-17.5)--(70.6,-17.5);
+\filldraw[draw=PeachEdge,fill=white,rounded corners=2.5pt,line width=.6pt] (71,-5.5) rectangle (98,-29.5);
+\begin{scope}\clip[rounded corners=2.5pt] (71,-5.5) rectangle (98,-29.5);\fill[Peach] (71,-5.5) rectangle (98,-11.3);\end{scope}
+\node[text=Rust,font=\sffamily\bfseries\fontsize{8.6}{10}\selectfont] at (84.5,-8.4) {Agent workspace};
+\node[anchor=west] at (73.5,-14.2) {\Pone{} model}; \draw[Hair] (73,-16.8)--(96,-16.8);
+\node[anchor=west] at (73.5,-19.3) {Predefined tools}; \draw[Hair] (73,-21.8)--(96,-21.8);
+\node[anchor=west] at (73.5,-24.3) {Custom tools}; \node[anchor=west,text=Soft,font=\ttfamily\fontsize{6.7}{8}\selectfont] at (73.5,-27.2) {grasp.py, vision.py};
+% Execution
+\draw[Hair,rounded corners=4pt,line width=.5pt] (0,0) rectangle (100,-80);
+\node[text=Rust,font=\ttfamily\fontsize{7.6}{9}\selectfont] at (47.5,-34.6) {EXECUTION};
+\node[anchor=east,text=Soft] at (98,-34.6) {Real robot};
+\filldraw[draw=Hair,fill=Paper,rounded corners=3pt] (2,-37) rectangle (20,-77.5);
+\node at (11,-39.3) {\textbf{Observations}};
+\foreach \f/\y/\t in {head/-41.2/Head,left/-50.2/Left wrist,right/-61.2/Right wrist}{
+ \node[anchor=north] (v\f) at (11,\y) {\LoopImg[width=.14\linewidth]{figures/can-\f.jpg}};
+ \node[cam,anchor=south west] at (v\f.south west) {\t};}
+\draw[card] (3.5,-72.6) rectangle (18.5,-76.3); \node at (11,-74.45) {57 joint angles};
+\foreach \a/\b/\m in {-45.1/-43/23.4,-55.5/-45.6/25,-66.5/-48.2/26.6,-74.45/-50.8/28.2}\draw[go] (20.7,\a)--(\m,\a)--(\m,\b)--(31.6,\b);
+\path[dark] (32,-37) rectangle (63,-59);
+\node[text=white,font=\sffamily\bfseries\fontsize{10}{12}\selectfont] at (47.5,-40.2) {Codex};
+\fill[Peach,rounded corners=2pt] (34,-42.8) rectangle (61,-47); \node[text=Rust] at (47.5,-44.9) {\textbf{Agent workspace}};
+\node[text=white,align=center] at (47.5,-51) {Uses the saved tools to\\plan the next joint targets};
+\node[text=white!75!black] at (47.5,-56.4) {Observe\quad Plan\quad\tikz[baseline=(m.base)]\node[fill=Signal,text=white,rounded corners=3.5pt,inner xsep=4pt,inner ysep=2.2pt](m){Move};};
+\draw[card] (32,-63.4) rectangle (63,-70); \node[align=center,font=\rmfamily\fontsize{7.6}{9.2}\selectfont] at (47.5,-66.7) {``Open the bottom drawer, put the\\cola can inside, and close the drawer.''};
+\draw[go] (47.5,-63.2)--(47.5,-59.6);
+\draw[go] (63.8,-48)--(70.6,-48);
+\node at (84.5,-38.3) {\textbf{\Pone}};
+\node[anchor=north,draw=Ink,line width=1pt,rounded corners=1pt] (ext) at (84.5,-40.4) {\includegraphics[width=.268\linewidth]{figures/can-external.jpg}};
+\node[text=Soft] at (84.5,-60) {External view, hidden from the agent};
+\draw[-{Stealth[length=5pt,width=4.6pt]},Ink,line width=.9pt] (84.5,-62)--(84.5,-75.6)--(20.7,-75.6);
+\node[fill=Ink!92,text=white,rounded corners=2.5pt,inner xsep=6pt,inner ysep=3.5pt] at (68,-75.6) {\textbf{Feedback}};
+\end{tikzpicture}
